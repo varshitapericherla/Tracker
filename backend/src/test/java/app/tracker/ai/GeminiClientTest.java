@@ -131,4 +131,16 @@ class GeminiClientTest {
             .isInstanceOf(AiException.class)
             .hasMessageContaining("(400 FAILED_PRECONDITION)");
     }
+
+    @Test
+    void errorsWithoutAReasonShowTheStartOfGooglesReply() {
+        assertThat(GeminiClient.reason(HttpStatus.BAD_REQUEST, "<html><title>Error 400 (Bad Request)!!1</title></html>"))
+            .isEqualTo("400: Error 400 (Bad Request)!!1");
+    }
+
+    @Test
+    void pastedKeysAreCleanedUp() {
+        assertThat(AiConfig.clean("  \"AIzaKey123\"\n")).isEqualTo("AIzaKey123");
+        assertThat(AiConfig.clean("gemini-3.5-flash-lite ")).isEqualTo("gemini-3.5-flash-lite");
+    }
 }

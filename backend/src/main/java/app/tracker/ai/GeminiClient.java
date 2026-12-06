@@ -157,7 +157,11 @@ class GeminiClient implements AiClient {
         java.util.regex.Matcher m = REASON.matcher(body == null ? "" : body);
         String found = null;
         while (m.find()) found = m.group(1); // the most specific one comes last (details.reason)
-        return code.value() + (found == null ? "" : " " + found);
+        if (found != null) return code.value() + " " + found;
+        // No reason code: show the start of Google's message (it never contains the key).
+        String text = (body == null ? "" : body).replaceAll("<[^>]*>", " ").replaceAll("[^\\p{Print}]", " ")
+            .replaceAll("\\s+", " ").strip();
+        return code.value() + (text.isEmpty() ? "" : ": " + (text.length() > 90 ? text.substring(0, 90) + "…" : text));
     }
 
     @SuppressWarnings("unchecked")
