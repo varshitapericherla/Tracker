@@ -134,10 +134,12 @@ export function EmojiCircle({ emoji, size = 44, onCard }: { emoji: string; size?
   );
 }
 
-export function Chevron({ color, dir = 'right', size = 16 }: { color: string; dir?: 'right' | 'left'; size?: number }) {
+const CHEVRON_PATHS = { right: 'm9 6 6 6-6 6', left: 'm15 6-6 6 6 6', up: 'm6 15 6-6 6 6', down: 'm6 9 6 6 6-6' } as const;
+
+export function Chevron({ color, dir = 'right', size = 16 }: { color: string; dir?: keyof typeof CHEVRON_PATHS; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d={dir === 'right' ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'} stroke={color} strokeWidth={2} fill="none" strokeLinecap="round" />
+      <Path d={CHEVRON_PATHS[dir]} stroke={color} strokeWidth={2} fill="none" strokeLinecap="round" />
     </Svg>
   );
 }

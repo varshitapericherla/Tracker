@@ -3,7 +3,8 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
 import { useCategories, useCreateTransaction, useInsights } from '@/api/hooks';
-import { TAGS, type Tag } from '@/api/types';
+import { TAGS, tagLabel, type Tag } from '@/api/types';
+import { Chevron } from '@/components/ui';
 import { DatePickerModal } from '@/components/DatePickerModal';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
@@ -215,6 +216,18 @@ export default function HomeScreen() {
             </Pressable>
           );
         })}
+        {/* Tag is always reachable here, not only right after picking a category. */}
+        {!received ? (
+          <Pressable
+            onPress={() => setTagOpen((o) => !o)}
+            accessibilityRole="button"
+            accessibilityLabel={tag ? `Counts as ${tagLabel(tag)}. Change` : 'Choose Need, Want, Growth or Invest'}
+            style={[styles.tagChip, { borderColor: tag ? theme.text : theme.line }]}
+          >
+            <Text style={[styles.dateText, { color: tag ? theme.text : theme.muted }]}>{tag ? tagLabel(tag) : '+ Tag'}</Text>
+            <Chevron color={tag ? theme.text : theme.muted} size={12} dir={tagOpen ? 'up' : 'down'} />
+          </Pressable>
+        ) : null}
       </View>
 
       {/* Keypad + Save, pinned above the nav */}
@@ -293,6 +306,7 @@ const styles = StyleSheet.create({
   dates: { flexDirection: 'row', gap: 6, marginTop: 12 },
   dateChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
   dateText: { fontFamily: fonts.semibold, fontSize: 13 },
+  tagChip: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1.5 },
   bottom: { marginTop: 'auto', gap: 10 },
   keys: { gap: 8 },
   keyRow: { flexDirection: 'row', gap: 8 },
