@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { useInsights } from '@/api/hooks';
+import { useAiStatus, useInsights } from '@/api/hooks';
+import { AiBotButton } from '@/components/AiBotButton';
 import { TAGS, type PeriodKind } from '@/api/types';
 import { Screen, Muted } from '@/components/Screen';
 import { Donut } from '@/components/Donut';
@@ -37,10 +38,12 @@ export default function InsightsScreen() {
   const isCurrent = data ? new Date() < parseIsoDate(data.end) : true;
 
   const tagColors = [chartColors[mode][1], chartColors[mode][2], chartColors[mode][0], chartColors[mode][3]];
+  const { data: ai } = useAiStatus();
   const tagTotal = data ? TAGS.reduce((s, t) => s + data.byTag[t.id], 0) + data.untagged : 0;
   const diff = data ? data.spent - data.previousSpentSoFar : 0;
 
   return (
+    <View style={{ flex: 1 }}>
     <Screen>
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.text }]}>Insights</Text>
@@ -110,6 +113,20 @@ export default function InsightsScreen() {
             </Card>
           ) : null}
 
+          {ai?.enabled && kind === 'MONTH' ? (
+            <View style={styles.aiRow}>
+              {kind === 'MONTH' ? (
+                <Pressable
+                  onPress={() => router.push({ pathname: '/review', params: { date: data.start } })}
+                  accessibilityRole="button"
+                  style={[styles.aiPill, { backgroundColor: theme.card }]}
+                >
+                  <Text style={[styles.aiText, { color: theme.text }]}>✨  Monthly review</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
           <Card style={{ paddingVertical: 8, borderRadius: 26 }}>
             <Text style={[styles.cardTitle, { color: theme.text }]}>By category</Text>
             {data.byCategory.length === 0 ? <View style={{ paddingVertical: 12 }}><Muted>No spending in this period yet.</Muted></View> : null}
@@ -167,10 +184,15 @@ export default function InsightsScreen() {
         </>
       )}
     </Screen>
+    <AiBotButton />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  aiRow: { flexDirection: 'row', gap: 8 },
+  aiPill: { flex: 1, height: 48, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  aiText: { fontFamily: fonts.bold, fontSize: 14 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontFamily: fonts.extrabold, fontSize: 28, letterSpacing: -0.5 },
   periodNav: { flexDirection: 'row', alignItems: 'center' },

@@ -56,6 +56,8 @@ function RootStack() {
         <Stack.Screen name="entry/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="profile" />
         <Stack.Screen name="import" />
+        <Stack.Screen name="review" />
+        <Stack.Screen name="ask" />
       </Stack>
     </>
   );

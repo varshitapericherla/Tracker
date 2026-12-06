@@ -49,7 +49,9 @@ public class TransactionController {
         @NotNull @Digits(integer = 12, fraction = 2) BigDecimal amount,
         Instant occurredAt,
         @Size(max = 500) String note,
-        Tag tag) {}
+        Tag tag,
+        /** MANUAL (default) or AI when the entry was filled in by type-to-add. */
+        Transaction.Source source) {}
 
     public record UpdateTransaction(
         UUID categoryId,

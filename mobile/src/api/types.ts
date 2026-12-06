@@ -117,3 +117,33 @@ export interface ImportBatch {
   rowsSkipped: number;
   createdAt: string;
 }
+
+export interface AiStatus {
+  enabled: boolean;
+  provider: string;
+  usedToday: number;
+  dailyLimit: number;
+}
+
+export interface AiParsedEntry {
+  amount: number;
+  received: boolean;
+  categoryId: string | null;
+  date: string; // yyyy-mm-dd
+  note: string | null;
+  tag: Tag | null;
+}
+
+export interface AiReview {
+  start: string;
+  end: string; // exclusive
+  headline: string;
+  points: string[];
+  suggestion: string;
+  createdAt: string;
+}
+
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}

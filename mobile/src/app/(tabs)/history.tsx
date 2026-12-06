@@ -8,6 +8,7 @@ import { Screen, Muted } from '@/components/Screen';
 import { EntryRow } from '@/components/EntryRow';
 import { SwipeRow } from '@/components/SwipeRow';
 import { CategorySheet } from '@/components/CategorySheet';
+import { AiBotButton } from '@/components/AiBotButton';
 import { usePendingEntries } from '@/offline/queue';
 import { Card, Chip, ErrorText, Loading, ProgressBar } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -184,6 +185,8 @@ export default function HistoryScreen() {
         </View>
       ))}
     </Screen>
+
+      {!selecting ? <AiBotButton /> : null}
 
       {selecting ? (
         <View style={[styles.selectBar, { bottom: insets.bottom + 92, backgroundColor: theme.text }]}>

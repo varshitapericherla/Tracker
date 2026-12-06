@@ -1,7 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, get, send } from './client';
 import type {
+  AiParsedEntry,
+  AiReview,
+  AiStatus,
   Category,
+  ChatTurn,
   ImportBatch,
   ImportMapping,
   ImportPreview,
@@ -74,6 +78,8 @@ export interface NewTransaction {
   occurredAt: string;
   note?: string;
   tag?: Tag | null;
+  /** 'AI' when type-to-add used the AI to fill it in. */
+  source?: 'AI';
 }
 
 /** Saves an entry. With no connection (or the server down) it waits on the phone instead: queued = true. */
@@ -243,5 +249,63 @@ export function useUndoImport() {
       invalidate();
       qc.invalidateQueries({ queryKey: ['imports'] });
     },
+  });
+}
+
+/* ---------- AI ---------- */
+
+export const useAiStatus = () =>
+  useQuery({ queryKey: ['ai', 'status'], queryFn: () => get<AiStatus>('/api/ai/status'), staleTime: 60_000 });
+
+function useRefreshAiStatus() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: ['ai', 'status'] });
+}
+
+export function useAiParse() {
+  const refresh = useRefreshAiStatus();
+  return useMutation({
+    mutationFn: (text: string) => send<AiParsedEntry>('POST', '/api/ai/parse', { text, tz: timeZone() }),
+    onSettled: refresh,
+  });
+}
+
+const reviewUrl = (date: string, extra: string) =>
+  `/api/ai/review?date=${date}&tz=${encodeURIComponent(timeZone())}${extra}`;
+
+/** The saved review for a month, if one was written (never spends an AI request). null = none yet. */
+export function useSavedReview(date: string) {
+  return useQuery({
+    queryKey: ['ai', 'review', date],
+    queryFn: async () => {
+      try {
+        return await get<AiReview>(reviewUrl(date, '&generate=false'));
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }
+    },
+    staleTime: Infinity,
+  });
+}
+
+/** Writes the review with AI (or rewrites it with refresh). Uses one AI request. */
+export function useWriteReview() {
+  const qc = useQueryClient();
+  const refresh = useRefreshAiStatus();
+  return useMutation({
+    mutationFn: ({ date, again }: { date: string; again: boolean }) =>
+      get<AiReview>(reviewUrl(date, again ? '&refresh=true' : '')),
+    onSuccess: (review, { date }) => qc.setQueryData(['ai', 'review', date], review),
+    onSettled: refresh,
+  });
+}
+
+export function useAsk() {
+  const refresh = useRefreshAiStatus();
+  return useMutation({
+    mutationFn: (body: { question: string; history: ChatTurn[] }) =>
+      send<{ answer: string }>('POST', '/api/ai/ask', { ...body, tz: timeZone() }),
+    onSettled: refresh,
   });
 }

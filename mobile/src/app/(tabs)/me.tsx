@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { useCategories, useMe, useUpdateMe } from '@/api/hooks';
+import { useAiStatus, useCategories, useMe, useUpdateMe } from '@/api/hooks';
 import type { User } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { Screen } from '@/components/Screen';
@@ -44,6 +44,7 @@ export default function SettingsScreen() {
   const { data: me } = useMe();
   const { data: categories } = useCategories();
   const updateMe = useUpdateMe();
+  const { data: ai } = useAiStatus();
 
   const setTheme = (t: User['theme']) => {
     setModeSetting(t);
@@ -109,12 +110,26 @@ export default function SettingsScreen() {
         />
       </Group>
 
+      <SectionLabel>AI</SectionLabel>
+      <Group>
+        <Row
+          first
+          label={`AI · ${ai?.provider ?? 'Google Gemini'}`}
+          value={ai ? (ai.enabled ? `${ai.usedToday} of ${ai.dailyLimit} used today` : 'Off') : ''}
+          sub={
+            ai && !ai.enabled
+              ? 'Switched off on the server (no API key). Everything else works.'
+              : 'Type-to-add (✨ on Home), monthly review and Ask my money. Free tier: Google may use what you send to improve its products.'
+          }
+        />
+      </Group>
+
       <SectionLabel>ACCOUNT</SectionLabel>
       <Group>
         <Row first label="Sign out" danger onPress={() => void signOut()} />
       </Group>
 
-      <Text style={[styles.version, { color: theme.muted }]}>Version 0.2 · Phase 2</Text>
+      <Text style={[styles.version, { color: theme.muted }]}>Version 0.3 · Phase 3</Text>
     </Screen>
   );
 }

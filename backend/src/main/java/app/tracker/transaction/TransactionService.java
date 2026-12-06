@@ -47,6 +47,7 @@ public class TransactionService {
             req.occurredAt() != null ? req.occurredAt() : Instant.now(), req.clientId());
         t.setNote(blankToNull(req.note()));
         t.setTag(req.tag());
+        if (req.source() == Transaction.Source.AI) t.setSource(Transaction.Source.AI);
         return new Created(transactions.save(t), true);
     }
 

@@ -59,7 +59,20 @@ All `/api/**` calls except auth and ping need `Authorization: Bearer <token>`.
 | `POST /api/import` | Import with a category mapping (`{ fileName, csv, tz, mapping }`); skips entries already in History |
 | `GET /api/import/batches`, `DELETE /api/import/batches/{id}` | Past imports; delete = undo (removes that import's entries) |
 | `GET /api/export?tz=Asia/Kolkata` | All entries as CSV, same format as Tappy |
+| `GET /api/ai/status` | Whether AI is on, and today's AI requests used / daily limit |
+| `POST /api/ai/parse` | Type-to-add: `{ text, tz }` → a filled-in entry to check (nothing is saved) |
+| `GET /api/ai/review?date=YYYY-MM-DD&tz=…` | Monthly review (saved once written; `refresh=true` rewrites, `generate=false` only returns a saved one) |
+| `POST /api/ai/ask` | Ask my money: `{ question, tz, history }`; the AI reads your numbers through tools on the server |
 | `GET /api/insights?period=MONTH&date=YYYY-MM-DD&tz=Asia/Kolkata` | Spent, budget left, safe-to-spend/day, by category (with limits), by tag, owed to you |
 
+## AI (optional)
+AI uses Google Gemini's free tier. Without a key, AI is simply off and everything else works.
+1. Create a key at https://aistudio.google.com/apikey (your own Google account).
+2. Add it to `backend/.env`: `GEMINI_API_KEY=...` (optional: `GEMINI_MODEL`, default `gemini-3.5-flash-lite`; `AI_DAILY_LIMIT`, default 30 per person per day).
+3. Restart the backend.
+
+Free tier note: Google may use what is sent (questions, category totals, and for "Ask my money" the entries it looks up, with notes) to improve its products.
+Simple type-to-add like "250 uber yesterday" is read on the phone and never uses AI.
+
 ## Phases
-0. Setup ✅ · 1. Core (login, log, history, insights, limits, merge) ✅ · 2. CSV import/export, move/swipe/drag, offline queue ✅ · 3. AI · 4. Investments · 5. Ship
+0. Setup ✅ · 1. Core (login, log, history, insights, limits, merge) ✅ · 2. CSV import/export, move/swipe/drag, offline queue ✅ · 3. AI (type-to-add, monthly review, ask my money) ✅ · 4. Investments · 5. Ship

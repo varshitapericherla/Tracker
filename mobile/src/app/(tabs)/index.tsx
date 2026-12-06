@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
-import { useCategories, useCreateTransaction, useInsights } from '@/api/hooks';
+import { useAiParse, useAiStatus, useCategories, useCreateTransaction, useInsights } from '@/api/hooks';
 import { TAGS, tagLabel, type Tag } from '@/api/types';
 import { Chevron } from '@/components/ui';
 import { DatePickerModal } from '@/components/DatePickerModal';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
-import { addDays, groupIndian, isoDate, money, sameDay, shortDate } from '@/lib/format';
+import { addDays, groupIndian, isoDate, money, parseIsoDate, sameDay, shortDate } from '@/lib/format';
+import { quickParse } from '@/lib/quickParse';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'back'] as const;
 type DayChoice = 'today' | 'yesterday' | 'pick';
@@ -40,6 +41,12 @@ export default function HomeScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [note, setNote] = useState('');
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
+  // Type-to-add: "250 uber yesterday" fills the form; you check it and press Save.
+  const [typeMode, setTypeMode] = useState(false);
+  const [typeText, setTypeText] = useState('');
+  const [aiFilled, setAiFilled] = useState(false);
+  const aiParse = useAiParse();
+  const { data: aiStatus } = useAiStatus();
   const toastOpacity = useRef(new Animated.Value(0)).current;
 
   // Default to the first category once they load.
@@ -71,6 +78,46 @@ export default function HomeScreen() {
     );
   };
 
+  const fill = (e: { amount: number; received: boolean; categoryId: string | null; date: Date; note: string; tag?: Tag | null }, byAi: boolean) => {
+    setAmount(String(Number(e.amount.toFixed(2))));
+    setReceived(e.received);
+    const c = categories.find((x) => x.id === e.categoryId);
+    if (c) {
+      setCategoryId(c.id);
+      setTag(e.tag !== undefined && e.tag !== null ? e.tag : c.defaultTag);
+    }
+    const today = new Date();
+    if (sameDay(e.date, today)) setDay('today');
+    else if (sameDay(e.date, addDays(today, -1))) setDay('yesterday');
+    else {
+      setPickedDate(e.date);
+      setDay('pick');
+    }
+    setNote(e.note);
+    setTypeMode(false);
+    setTypeText('');
+    setAiFilled(byAi);
+    setTagOpen(false);
+  };
+
+  const fillFromText = () => {
+    const text = typeText.trim();
+    if (!text || aiParse.isPending) return;
+    const q = quickParse(text, categories);
+    // Simple cases are read on the phone for free; the AI only helps when the phone isn't sure.
+    if (q.confident || !aiStatus?.enabled) {
+      if (q.amount === null) return showToast('No amount found. Try "250 lunch"', true);
+      return fill({ ...q, amount: q.amount }, false);
+    }
+    aiParse.mutate(text, {
+      onSuccess: (r) => fill({ ...r, date: parseIsoDate(r.date), note: r.note ?? '' }, true),
+      onError: (err) => {
+        if (q.amount !== null) fill({ ...q, amount: q.amount }, false);
+        showToast(err.message, true);
+      },
+    });
+  };
+
   const save = () => {
     if (!selected || value <= 0) return;
     const now = new Date();
@@ -84,6 +131,7 @@ export default function HomeScreen() {
         occurredAt: when.toISOString(),
         note: note.trim() || undefined,
         tag: received ? null : tag,
+        source: aiFilled ? 'AI' : undefined,
       },
       {
         onSuccess: (r) => r.queued && showToast('No connection · saved on phone, will sync'),
@@ -94,6 +142,7 @@ export default function HomeScreen() {
     showToast(`Saved ${received ? '+' : ''}₹${groupIndian(value)} · ${selected.name}`);
     setAmount('0');
     setNote('');
+    setAiFilled(false);
     setTagOpen(false);
     setDay('today');
   };
@@ -146,15 +195,39 @@ export default function HomeScreen() {
         >
           {amountText}
         </Text>
-        <TextInput
-          value={note}
-          onChangeText={setNote}
-          placeholder="+ add a note"
-          placeholderTextColor={theme.muted}
-          style={[styles.note, { color: theme.text }]}
-          accessibilityLabel="Note"
-          maxLength={500}
-        />
+        <View style={styles.noteRow}>
+          <TextInput
+            key={typeMode ? 'type' : 'note'}
+            value={typeMode ? typeText : note}
+            onChangeText={typeMode ? setTypeText : setNote}
+            placeholder={typeMode ? '250 uber yesterday' : '+ add a note'}
+            placeholderTextColor={theme.muted}
+            style={[styles.note, { color: theme.text }, typeMode && { backgroundColor: theme.card, borderRadius: 12, minWidth: 220 }]}
+            accessibilityLabel={typeMode ? 'Type the expense in words' : 'Note'}
+            maxLength={typeMode ? 300 : 500}
+            autoFocus={typeMode}
+            returnKeyType={typeMode ? 'done' : 'default'}
+            onSubmitEditing={typeMode ? fillFromText : undefined}
+          />
+          <Pressable
+            onPress={() => (typeMode && typeText.trim() ? fillFromText() : setTypeMode((m) => !m))}
+            accessibilityRole="button"
+            accessibilityLabel={typeMode ? (typeText.trim() ? 'Fill in from text' : 'Close typing') : 'Type it in words'}
+            hitSlop={8}
+            style={[styles.magic, { backgroundColor: typeMode ? theme.accent : theme.card }]}
+          >
+            <Text style={[styles.magicText, { color: typeMode ? theme.onAccent : theme.text }]}>
+              {aiParse.isPending ? '…' : typeMode && typeText.trim() ? '↵' : '✨'}
+            </Text>
+          </Pressable>
+        </View>
+        {typeMode ? (
+          <Text style={[styles.typeHint, { color: theme.muted }]}>
+            {aiParse.isPending ? 'Asking AI…' : 'Type it, press enter, check, then Save'}
+          </Text>
+        ) : aiFilled ? (
+          <Text style={[styles.typeHint, { color: theme.muted }]}>✨ Filled in by AI · check before saving</Text>
+        ) : null}
       </View>
 
       {/* Category chips: one scrollable row */}
@@ -298,7 +371,11 @@ const styles = StyleSheet.create({
   switchText: { fontFamily: fonts.bold, fontSize: 12 },
   amountBlock: { alignItems: 'center', paddingTop: 22, paddingBottom: 6, gap: 4 },
   amount: { fontFamily: fonts.extrabold, fontSize: 60, letterSpacing: -2, maxWidth: '100%' },
-  note: { fontFamily: fonts.medium, fontSize: 14, textAlign: 'center', minWidth: 160, paddingVertical: 6 },
+  note: { fontFamily: fonts.medium, fontSize: 14, textAlign: 'center', minWidth: 160, paddingVertical: 6, paddingHorizontal: 10 },
+  noteRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  magic: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  magicText: { fontSize: 14, fontFamily: fonts.bold },
+  typeHint: { fontFamily: fonts.medium, fontSize: 11 },
   chipScroll: { marginHorizontal: -20, flexGrow: 0, marginTop: 8 },
   chips: { paddingHorizontal: 20, gap: 8 },
   chip: { height: 42, borderRadius: 999, paddingLeft: 12, paddingRight: 14, flexDirection: 'row', alignItems: 'center', gap: 7 },
