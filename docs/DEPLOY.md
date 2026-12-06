@@ -30,7 +30,7 @@ never in git.
      git-ignored `.env.local` that `neon init` wrote, or Neon console → Connect with pooling off)
    - `GEMINI_API_KEY` = your Gemini key
    - `CORS_ORIGINS` = the web app address, e.g. `https://tracker-app.onrender.com`
-   - `EXPO_PUBLIC_API_URL` = the API address, e.g. `https://tracker-api.onrender.com`
+   - `EXPO_PUBLIC_API_URL` = the API address, e.g. `https://tracker-api-y0e0.onrender.com`
    (Render shows each service's address once it's created; if they differ from the examples,
    update these two values and redeploy.)
 4. Check `https://<api address>/api/ping` returns `{"status":"ok"}`.

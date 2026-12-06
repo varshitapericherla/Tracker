@@ -10,7 +10,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://REPLACE-WITH-RENDER-URL.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://tracker-api-y0e0.onrender.com"
       },
       "autoIncrement": true
     }
