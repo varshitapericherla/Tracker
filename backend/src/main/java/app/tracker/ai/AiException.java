@@ -16,6 +16,12 @@ public class AiException extends ResponseStatusException {
     }
 
     static AiException failed() {
-        return new AiException(HttpStatus.BAD_GATEWAY, "The AI didn't answer properly. Try again in a moment.");
+        return failed(null);
+    }
+
+    /** code: a short reason from Google (e.g. FAILED_PRECONDITION), shown so problems can be told apart. */
+    static AiException failed(String code) {
+        return new AiException(HttpStatus.BAD_GATEWAY,
+            "The AI didn't answer properly. Try again in a moment." + (code == null ? "" : " (" + code + ")"));
     }
 }

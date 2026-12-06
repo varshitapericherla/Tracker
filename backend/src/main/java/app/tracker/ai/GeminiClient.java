@@ -50,7 +50,7 @@ class GeminiClient implements AiClient {
         body.put("store", false);
         body.put("response_format", Map.of("type", "text", "mime_type", "application/json", "schema", schema));
         String text = text(post(body));
-        if (text.isBlank()) throw AiException.failed();
+        if (text.isBlank()) throw AiException.failed("no text");
         return text;
     }
 
@@ -72,7 +72,7 @@ class GeminiClient implements AiClient {
                 .toList();
             if (calls.isEmpty()) {
                 String text = text(response);
-                if (text.isBlank()) throw AiException.failed();
+                if (text.isBlank()) throw AiException.failed("no text");
                 return text.strip();
             }
             List<Map<String, Object>> results = new ArrayList<>();
@@ -122,11 +122,11 @@ class GeminiClient implements AiClient {
     private Map<String, Object> post(Map<String, Object> body) {
         try {
             Map<String, Object> res = http.post().uri("/interactions").body(body).retrieve().body(Map.class);
-            if (res == null) throw AiException.failed();
+            if (res == null) throw AiException.failed("empty reply");
             Object status = res.get("status");
             if (status != null && !"completed".equals(status) && !"requires_action".equals(status)) {
                 log.warn("Gemini interaction ended with status {}", status);
-                throw AiException.failed();
+                throw AiException.failed("status " + status);
             }
             return res;
         } catch (RestClientResponseException e) {
@@ -147,7 +147,17 @@ class GeminiClient implements AiClient {
         if (code.value() == 401 || code.value() == 403 || (body != null && body.contains("API_KEY_INVALID"))) {
             return new AiException(HttpStatus.SERVICE_UNAVAILABLE, "The AI key on the server isn't valid. The app owner needs to update GEMINI_API_KEY.");
         }
-        return AiException.failed();
+        return AiException.failed(reason(code, body));
+    }
+
+    private static final java.util.regex.Pattern REASON = java.util.regex.Pattern.compile("\"(?:reason|status)\"\\s*:\\s*\"([A-Z_]{3,60})\"");
+
+    /** Google's machine-readable reason (never the key or request), e.g. "400 FAILED_PRECONDITION". */
+    static String reason(HttpStatusCode code, String body) {
+        java.util.regex.Matcher m = REASON.matcher(body == null ? "" : body);
+        String found = null;
+        while (m.find()) found = m.group(1); // the most specific one comes last (details.reason)
+        return code.value() + (found == null ? "" : " " + found);
     }
 
     @SuppressWarnings("unchecked")

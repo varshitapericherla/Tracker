@@ -122,4 +122,13 @@ class GeminiClientTest {
             .isInstanceOf(AiException.class)
             .hasMessageContaining("key on the server");
     }
+
+    @Test
+    void otherErrorsShowGooglesReason() {
+        server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
+            .body("{\"error\": {\"code\": 400, \"status\": \"FAILED_PRECONDITION\", \"message\": \"User location is not supported\"}}"));
+        assertThatThrownBy(() -> client.json("s", "p", Map.of()))
+            .isInstanceOf(AiException.class)
+            .hasMessageContaining("(400 FAILED_PRECONDITION)");
+    }
 }
