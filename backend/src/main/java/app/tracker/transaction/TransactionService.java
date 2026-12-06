@@ -68,6 +68,27 @@ public class TransactionService {
         return t;
     }
 
+    /** Moves the selected entries to another category. Returns how many moved. */
+    public int move(UUID userId, List<UUID> ids, UUID categoryId) {
+        categories.get(userId, categoryId);
+        List<Transaction> mine = mineOrFail(userId, ids);
+        mine.forEach(t -> { t.setCategoryId(categoryId); t.touch(); });
+        return mine.size();
+    }
+
+    public int deleteMany(UUID userId, List<UUID> ids) {
+        List<Transaction> mine = mineOrFail(userId, ids);
+        transactions.deleteAll(mine);
+        return mine.size();
+    }
+
+    private List<Transaction> mineOrFail(UUID userId, List<UUID> ids) {
+        List<UUID> unique = ids.stream().distinct().toList();
+        List<Transaction> mine = transactions.findMine(userId, unique);
+        if (mine.size() != unique.size()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Some entries were not found");
+        return mine;
+    }
+
     public void delete(UUID userId, UUID id) {
         transactions.delete(get(userId, id));
     }

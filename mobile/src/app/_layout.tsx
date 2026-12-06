@@ -14,6 +14,7 @@ import {
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { useMe } from '@/api/hooks';
+import { OfflineSync } from '@/offline/OfflineSync';
 
 /** Applies the signed-in user's saved theme and accent. */
 function ThemeSync() {
@@ -45,6 +46,7 @@ function RootStack() {
     <>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <ThemeSync />
+      <OfflineSync />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="(auth)" />
@@ -53,6 +55,7 @@ function RootStack() {
         <Stack.Screen name="category-edit" options={{ presentation: 'modal' }} />
         <Stack.Screen name="entry/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="import" />
       </Stack>
     </>
   );

@@ -34,4 +34,14 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Transaction t set t.categoryId = :to, t.updatedAt = CURRENT_TIMESTAMP where t.userId = :userId and t.categoryId = :from")
     int moveCategory(@Param("userId") UUID userId, @Param("from") UUID from, @Param("to") UUID to);
+
+    @Query("select t from Transaction t where t.userId = :userId and t.id in :ids")
+    List<Transaction> findMine(@Param("userId") UUID userId, @Param("ids") List<UUID> ids);
+
+    @Query("select t from Transaction t where t.userId = :userId order by t.occurredAt desc")
+    List<Transaction> findAllForExport(@Param("userId") UUID userId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Transaction t where t.userId = :userId and t.importBatchId = :batchId")
+    int deleteBatch(@Param("userId") UUID userId, @Param("batchId") UUID batchId);
 }

@@ -65,7 +65,10 @@ export default function HomeScreen() {
   const showToast = (text: string, error = false) => {
     setToast({ text, error });
     toastOpacity.setValue(1);
-    Animated.timing(toastOpacity, { toValue: 0, duration: 400, delay: 1800, useNativeDriver: false }).start(() => setToast(null));
+    Animated.timing(toastOpacity, { toValue: 0, duration: 400, delay: 1800, useNativeDriver: false }).start(
+      // A newer toast stops this fade early (finished = false): keep the newer one.
+      ({ finished }) => finished && setToast(null),
+    );
   };
 
   const save = () => {
@@ -82,7 +85,10 @@ export default function HomeScreen() {
         note: note.trim() || undefined,
         tag: received ? null : tag,
       },
-      { onError: (e) => showToast(`Not saved: ${e.message}`, true) },
+      {
+        onSuccess: (r) => r.queued && showToast('No connection · saved on phone, will sync'),
+        onError: (e) => showToast(`Not saved: ${e.message}`, true),
+      },
     );
     // Feels instant: reset right away, the save finishes in the background.
     showToast(`Saved ${received ? '+' : ''}₹${groupIndian(value)} · ${selected.name}`);

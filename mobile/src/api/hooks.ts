@@ -1,6 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { get, send } from './client';
-import type { Category, Insights, PeriodKind, Tag, Transaction, User } from './types';
+import { ApiError, get, send } from './client';
+import type {
+  Category,
+  ImportBatch,
+  ImportMapping,
+  ImportPreview,
+  ImportResult,
+  Insights,
+  PeriodKind,
+  Tag,
+  Transaction,
+  User,
+} from './types';
+import { enqueue } from '@/offline/queue';
+
+export const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
 
 export const keys = {
   me: ['me'] as const,
@@ -35,7 +49,7 @@ export function useTransactions(range: { from?: Date; to?: Date; categoryId?: st
 }
 
 export function useInsights(kind: PeriodKind, date: string) {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+  const tz = timeZone();
   return useQuery({
     queryKey: keys.insights(kind, date),
     queryFn: () => get<Insights>(`/api/insights?period=${kind}&date=${date}&tz=${encodeURIComponent(tz)}`),
@@ -62,10 +76,38 @@ export interface NewTransaction {
   tag?: Tag | null;
 }
 
+/** Saves an entry. With no connection (or the server down) it waits on the phone instead: queued = true. */
 export function useCreateTransaction() {
   const invalidate = useInvalidateMoney();
   return useMutation({
-    mutationFn: (t: NewTransaction) => send<Transaction>('POST', '/api/transactions', t),
+    mutationFn: async (t: NewTransaction): Promise<{ queued: boolean }> => {
+      try {
+        await send<Transaction>('POST', '/api/transactions', t);
+        return { queued: false };
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) {
+          await enqueue(t);
+          return { queued: true };
+        }
+        throw e;
+      }
+    },
+    onSettled: invalidate,
+  });
+}
+
+export function useMoveTransactions() {
+  const invalidate = useInvalidateMoney();
+  return useMutation({
+    mutationFn: (body: { ids: string[]; categoryId: string }) => send<{ count: number }>('POST', '/api/transactions/move', body),
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteTransactions() {
+  const invalidate = useInvalidateMoney();
+  return useMutation({
+    mutationFn: (ids: string[]) => send<{ count: number }>('POST', '/api/transactions/delete', { ids }),
     onSettled: invalidate,
   });
 }
@@ -165,6 +207,41 @@ export function useUpdateMe() {
     onSuccess: (user) => {
       qc.setQueryData(keys.me, user);
       qc.invalidateQueries({ queryKey: ['insights'] });
+    },
+  });
+}
+
+/* ---------- CSV import / export ---------- */
+
+export const usePreviewImport = () =>
+  useMutation({
+    mutationFn: (csv: string) => send<ImportPreview>('POST', '/api/import/preview', { csv, tz: timeZone() }),
+  });
+
+export function useImportCsv() {
+  const invalidate = useInvalidateCategories();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { fileName: string; csv: string; mapping: ImportMapping[] }) =>
+      send<ImportResult>('POST', '/api/import', { ...body, tz: timeZone() }),
+    onSettled: () => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ['imports'] });
+    },
+  });
+}
+
+export const useImportBatches = () =>
+  useQuery({ queryKey: ['imports'], queryFn: () => get<ImportBatch[]>('/api/import/batches') });
+
+export function useUndoImport() {
+  const invalidate = useInvalidateMoney();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => send<{ removed: number }>('DELETE', `/api/import/batches/${id}`),
+    onSettled: () => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ['imports'] });
     },
   });
 }

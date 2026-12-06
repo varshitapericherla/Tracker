@@ -43,7 +43,7 @@ cd backend
 ```
 Check it's alive: http://localhost:8080/api/ping
 
-## API (Phase 1)
+## API
 All `/api/**` calls except auth and ping need `Authorization: Bearer <token>`.
 
 | Method & path | What it does |
@@ -54,7 +54,12 @@ All `/api/**` calls except auth and ping need `Authorization: Bearer <token>`.
 | `PUT /api/categories/order` | Reorder (`{ ids: [...] }`) |
 | `POST /api/categories/{id}/merge-into/{targetId}` | Move all entries, remove the old category |
 | `GET/POST /api/transactions`, `GET/PATCH/DELETE /api/transactions/{id}` | Entries; `clientId` makes saves duplicate-proof |
+| `POST /api/transactions/move`, `POST /api/transactions/delete` | Move selected entries to a category (`{ ids, categoryId }`) or delete them (`{ ids }`) |
+| `POST /api/import/preview` | Read a Tappy-format CSV (`{ csv, tz }`): row count, dates, CSV categories with suggested matches, likely duplicates, unreadable rows |
+| `POST /api/import` | Import with a category mapping (`{ fileName, csv, tz, mapping }`); skips entries already in History |
+| `GET /api/import/batches`, `DELETE /api/import/batches/{id}` | Past imports; delete = undo (removes that import's entries) |
+| `GET /api/export?tz=Asia/Kolkata` | All entries as CSV, same format as Tappy |
 | `GET /api/insights?period=MONTH&date=YYYY-MM-DD&tz=Asia/Kolkata` | Spent, budget left, safe-to-spend/day, by category (with limits), by tag, owed to you |
 
 ## Phases
-0. Setup ✅ · 1. Core (login, log, history, insights, limits, merge) ✅ · 2. CSV import/export, offline queue, polish · 3. AI · 4. Investments · 5. Ship
+0. Setup ✅ · 1. Core (login, log, history, insights, limits, merge) ✅ · 2. CSV import/export, move/swipe/drag, offline queue ✅ · 3. AI · 4. Investments · 5. Ship

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useCategories, useMe, useUpdateMe } from '@/api/hooks';
@@ -9,6 +9,7 @@ import { Chevron, Segmented, SectionLabel } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { money } from '@/lib/format';
+import { exportCsv } from '@/lib/csvFiles';
 
 function Group({ children }: { children: ReactNode }) {
   const { theme } = useTheme();
@@ -52,6 +53,17 @@ export default function SettingsScreen() {
     setPalette(a);
     updateMe.mutate({ accent: a });
   };
+  const [exportState, setExportState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const doExport = async () => {
+    if (exportState === 'busy') return;
+    setExportState('busy');
+    try {
+      await exportCsv();
+      setExportState('done');
+    } catch {
+      setExportState('error');
+    }
+  };
   const initials = (me?.name ?? '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   return (
@@ -88,8 +100,13 @@ export default function SettingsScreen() {
 
       <SectionLabel>DATA</SectionLabel>
       <Group>
-        <Row first label="Import from CSV" sub="Tappy export or any CSV · coming in Phase 2" />
-        <Row label="Export to CSV" sub="Coming in Phase 2" />
+        <Row first label="Import from CSV" sub="Tappy export or any CSV" onPress={() => router.push('/import')} />
+        <Row
+          label="Export to CSV"
+          sub={exportState === 'error' ? "Couldn't export. Check your connection." : 'All entries, same format as Tappy'}
+          value={exportState === 'busy' ? 'Preparing…' : exportState === 'done' ? 'Done' : undefined}
+          onPress={doExport}
+        />
       </Group>
 
       <SectionLabel>ACCOUNT</SectionLabel>
@@ -97,7 +114,7 @@ export default function SettingsScreen() {
         <Row first label="Sign out" danger onPress={() => void signOut()} />
       </Group>
 
-      <Text style={[styles.version, { color: theme.muted }]}>Version 0.1 · Phase 1</Text>
+      <Text style={[styles.version, { color: theme.muted }]}>Version 0.2 · Phase 2</Text>
     </Screen>
   );
 }

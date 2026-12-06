@@ -26,6 +26,7 @@ import app.tracker.transaction.TransactionService.Created;
 import app.tracker.user.CurrentUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -58,6 +59,12 @@ public class TransactionController {
         Tag tag,
         Boolean clearTag) {}
 
+    public record MoveEntries(@NotEmpty @Size(max = 2000) List<UUID> ids, @NotNull UUID categoryId) {}
+
+    public record EntryIds(@NotEmpty @Size(max = 2000) List<UUID> ids) {}
+
+    public record Count(int count) {}
+
     private final TransactionService service;
 
     public TransactionController(TransactionService service) {
@@ -89,6 +96,16 @@ public class TransactionController {
     public TransactionDto update(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
                                  @Valid @RequestBody UpdateTransaction req) {
         return TransactionDto.of(service.update(CurrentUser.id(jwt), id, req));
+    }
+
+    @PostMapping("/move")
+    public Count move(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody MoveEntries req) {
+        return new Count(service.move(CurrentUser.id(jwt), req.ids(), req.categoryId()));
+    }
+
+    @PostMapping("/delete")
+    public Count deleteMany(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody EntryIds req) {
+        return new Count(service.deleteMany(CurrentUser.id(jwt), req.ids()));
     }
 
     @DeleteMapping("/{id}")

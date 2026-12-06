@@ -104,7 +104,7 @@ import_batches(id, user_id, file_name, rows_imported, rows_skipped, created_at)
 |---|---|
 | **0. Setup** | Folders, Expo app running on your phone, Spring Boot + Postgres running locally, theme tokens. |
 | **1. Core** ✅ | Sign up/login, categories (add/edit/reorder/merge, suggestions incl. Owe me as Lending), Home keypad with tag pop-up, History (edit/delete), Insights with donut + limits + N/W/G/I split, category detail, budget & cycle day, theme/accent saved to account. |
-| **2. Your extras** | CSV import (with mapping, dedupe, undo) & export, move selected entries, offline save queue, swipe-to-edit/delete, drag-to-reorder. |
+| **2. Your extras** ✅ | CSV import (with mapping, dedupe, undo) & export, move selected entries, offline save queue, swipe-to-edit/delete, drag-to-reorder. |
 | **3. AI** | Type-to-add, monthly review, Ask my money. |
 | **4. Investments** | Holdings, SIPs, MF NAV updates. |
 | **5. Ship & polish** | Host backend, build APK, share link / Play Store, extract one microservice, MCP server. |

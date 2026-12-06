@@ -77,3 +77,43 @@ export interface Insights {
   untagged: number;
   owedToYou: number | null;
 }
+
+export interface CsvCategory {
+  name: string;
+  rows: number;
+  total: number;
+  suggestedCategoryId: string | null;
+  suggestedEmoji: string;
+}
+
+export interface ImportPreview {
+  rows: number;
+  from: string | null;
+  to: string | null;
+  likelyDuplicates: number;
+  categories: CsvCategory[];
+  errorCount: number;
+  errors: string[];
+}
+
+export interface ImportMapping {
+  csvName: string;
+  categoryId?: string;
+  create?: { name: string; emoji: string; color: string };
+}
+
+export interface ImportResult {
+  batchId: string | null;
+  imported: number;
+  skipped: number;
+  categoriesCreated: number;
+  errorRows: number;
+}
+
+export interface ImportBatch {
+  id: string;
+  fileName: string;
+  rowsImported: number;
+  rowsSkipped: number;
+  createdAt: string;
+}

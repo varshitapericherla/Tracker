@@ -4,6 +4,7 @@ import { send, setAuthToken, setUnauthorizedHandler } from '@/api/client';
 import { keys } from '@/api/hooks';
 import type { AuthResponse } from '@/api/types';
 import { loadToken, saveToken } from './tokenStore';
+import { clearQueue } from '@/offline/queue';
 
 interface AuthContextValue {
   ready: boolean; // finished reading the saved token
@@ -58,7 +59,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn: async (email, password) => finish(await send<AuthResponse>('POST', '/api/auth/login', { email, password })),
       signUp: async (name, email, password) =>
         finish(await send<AuthResponse>('POST', '/api/auth/signup', { name, email, password })),
-      signOut: () => apply(null),
+      // Explicit sign out also drops unsent offline entries (an expired login keeps them).
+      signOut: async () => {
+        await clearQueue();
+        await apply(null);
+      },
     }),
     [ready, token, finish, apply],
   );

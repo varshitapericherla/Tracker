@@ -80,7 +80,9 @@ public class Transaction {
     public Tag getTag() { return tag; }
     public void setTag(Tag tag) { this.tag = tag; }
     public Source getSource() { return source; }
+    public void setSource(Source source) { this.source = source; }
     public UUID getImportBatchId() { return importBatchId; }
+    public void setImportBatchId(UUID importBatchId) { this.importBatchId = importBatchId; }
     public UUID getClientId() { return clientId; }
     public Instant getUpdatedAt() { return updatedAt; }
 }
