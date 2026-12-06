@@ -1,0 +1,40 @@
+# Render Blueprint: the API (Docker, free plan) and the web app (static site).
+# Secrets marked sync: false are typed into the Render dashboard, never committed.
+services:
+  - type: web
+    name: tracker-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_URL          # jdbc:postgresql://<neon host>/neondb?sslmode=require
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET      # random base64 value made by Render
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CORS_ORIGINS    # the web app's address, e.g. https://tracker-app.onrender.com
+        sync: false
+
+  - type: web
+    name: tracker-app
+    runtime: static
+    rootDir: mobile
+    buildCommand: npm ci && npx expo export -p web
+    staticPublishPath: dist
+    envVars:
+      - key: EXPO_PUBLIC_API_URL   # the API's address, e.g. https://tracker-api.onrender.com
+        sync: false
+      - key: NODE_VERSION
+        value: "24"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

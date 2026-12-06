@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 import { Link } from 'expo-router';
 import { AuthForm } from '@/components/AuthForm';
-import { Button, ErrorText, Field } from '@/components/ui';
+import { Button, ErrorText, Field, SlowHint } from '@/components/ui';
 import { useAuth } from '@/auth/AuthProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
@@ -44,6 +44,7 @@ export default function LoginScreen() {
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" textContentType="password" onSubmitEditing={submit} />
       <ErrorText>{error}</ErrorText>
       <Button label="Sign in" onPress={submit} loading={busy} disabled={!email || !password} />
+      <SlowHint active={busy} />
     </AuthForm>
   );
 }

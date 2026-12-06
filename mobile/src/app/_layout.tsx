@@ -14,6 +14,7 @@ import {
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { useMe } from '@/api/hooks';
+import { ping } from '@/api/client';
 import { OfflineSync } from '@/offline/OfflineSync';
 
 /** Applies the signed-in user's saved theme and accent. */
@@ -38,6 +39,11 @@ function RootStack() {
   useEffect(() => {
     if (ready && !signedIn && segments[0] !== '(auth)') router.replace('/login');
   }, [ready, signedIn, segments]);
+
+  // Wake the (free, sleeping) server as soon as the app opens, so it's ready by the first tap.
+  useEffect(() => {
+    ping().catch(() => {});
+  }, []);
 
   // Wait for the saved login before any screen asks the server for data.
   if (!ready) return null;

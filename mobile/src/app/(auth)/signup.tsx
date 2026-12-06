@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 import { Link } from 'expo-router';
 import { AuthForm } from '@/components/AuthForm';
-import { Button, ErrorText, Field } from '@/components/ui';
+import { Button, ErrorText, Field, SlowHint } from '@/components/ui';
 import { useAuth } from '@/auth/AuthProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
@@ -47,6 +47,7 @@ export default function SignupScreen() {
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" textContentType="newPassword" hint="At least 8 characters" />
       <ErrorText>{error}</ErrorText>
       <Button label="Create account" onPress={submit} loading={busy} disabled={!name || !email || !password} />
+      <SlowHint active={busy} />
     </AuthForm>
   );
 }

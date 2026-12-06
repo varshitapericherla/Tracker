@@ -1,5 +1,5 @@
 // Small shared building blocks, all themed from tokens.
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -167,6 +167,23 @@ export function ErrorText({ children }: { children: ReactNode }) {
   const { theme } = useTheme();
   if (!children) return null;
   return <Text style={[styles.error, { color: theme.danger }]}>{children}</Text>;
+}
+
+/** Shown when a request is slow: the free server sleeps and needs about a minute to wake. */
+export function SlowHint({ active }: { active: boolean }) {
+  const { theme } = useTheme();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!active) return setSlow(false);
+    const t = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(t);
+  }, [active]);
+  if (!slow) return null;
+  return (
+    <Text style={[styles.hint, { color: theme.muted, textAlign: 'center' }]}>
+      Waking up the server… the first time after a break can take up to a minute.
+    </Text>
+  );
 }
 
 export function Loading() {
