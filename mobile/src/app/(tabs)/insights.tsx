@@ -79,7 +79,10 @@ export default function InsightsScreen() {
               <View style={styles.stats}>
                 <View style={[styles.stat, { backgroundColor: theme.card2 }]}>
                   <Text style={[styles.small, { color: theme.muted }]}>Budget left</Text>
-                  <Text style={[styles.statValue, { color: (data.budgetLeft ?? 0) < 0 ? theme.danger : theme.text }]}>{money(data.budgetLeft ?? 0)}</Text>
+                  <Text style={[styles.statValue, { color: (data.budgetLeft ?? 0) < 0 ? theme.danger : theme.text }]}>
+                    {money(data.budgetLeft ?? 0)}
+                    <Text style={[styles.small, { color: theme.muted }]}> / {money(data.budget)}</Text>
+                  </Text>
                 </View>
                 <View style={[styles.stat, { backgroundColor: theme.card2 }]}>
                   <Text style={[styles.small, { color: theme.muted }]}>Safe to spend</Text>

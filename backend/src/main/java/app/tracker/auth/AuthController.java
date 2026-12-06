@@ -1,6 +1,8 @@
 package app.tracker.auth;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import app.tracker.category.DefaultCategories;
+import app.tracker.user.CurrentUser;
 import app.tracker.user.MeController.UserDto;
 import app.tracker.user.User;
 import app.tracker.user.UserRepository;
@@ -62,6 +65,17 @@ public class AuthController {
         User user = users.findByEmailIgnoreCase(req.email().trim())
             .filter(u -> passwords.matches(req.password(), u.getPasswordHash()))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password"));
+        return new AuthResponse(tokens.issue(user), UserDto.of(user));
+    }
+
+    /**
+     * Swaps a still-valid token for a fresh one. The app calls this when it opens, so anyone
+     * who uses it at least once every few months simply stays signed in.
+     */
+    @PostMapping("/refresh")
+    public AuthResponse refresh(@AuthenticationPrincipal Jwt jwt) {
+        User user = users.findById(CurrentUser.id(jwt))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in again"));
         return new AuthResponse(tokens.issue(user), UserDto.of(user));
     }
 }

@@ -1,0 +1,20 @@
+# Render's free plan puts the API to sleep after 15 minutes without visitors, and the next
+# visitor then waits about a minute. Pinging it every 10 minutes keeps it awake.
+# /api/ping doesn't touch the database, so Neon can still sleep (and stay within its free hours).
+# GitHub may run scheduled jobs a few minutes late at busy times; that's fine.
+name: Keep API awake
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping the API
+        run: curl --silent --show-error --fail --max-time 90 --retry 2 https://tracker-api-y0e0.onrender.com/api/ping

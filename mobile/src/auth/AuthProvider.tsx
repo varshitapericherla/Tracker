@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { send, setAuthToken, setUnauthorizedHandler } from '@/api/client';
+import { getAuthToken, send, setAuthToken, setUnauthorizedHandler } from '@/api/client';
 import { keys } from '@/api/hooks';
 import type { AuthResponse } from '@/api/types';
 import { loadToken, saveToken } from './tokenStore';
@@ -36,7 +36,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAuthToken(saved);
       setToken(saved);
       setReady(true);
+      // Stay signed in: swap the saved login for a fresh one in the background. Offline or a
+      // sleeping server just means we try again next time; an expired login signs out (401).
+      if (saved) {
+        send<AuthResponse>('POST', '/api/auth/refresh')
+          .then(async (res) => {
+            if (getAuthToken() !== saved) return; // signed out or in again meanwhile
+            setAuthToken(res.token);
+            await saveToken(res.token);
+            qc.setQueryData(keys.me, res.user);
+          })
+          .catch(() => {});
+      }
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

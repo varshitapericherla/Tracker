@@ -12,6 +12,8 @@ export function setAuthToken(token: string | null) {
   authToken = token;
 }
 
+export const getAuthToken = () => authToken;
+
 /** Called when the server says the token is no longer valid (e.g. expired). */
 export function setUnauthorizedHandler(handler: (() => void) | null) {
   onUnauthorized = handler;

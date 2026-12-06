@@ -113,4 +113,13 @@ class GeminiClientTest {
             .isInstanceOf(AiException.class)
             .hasMessageContaining("free AI quota");
     }
+
+    @Test
+    void wrongKeySaysSoInsteadOfTryAgain() {
+        server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
+            .body("[{\"error\":{\"code\":400,\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"reason\":\"API_KEY_INVALID\"}]}}]"));
+        assertThatThrownBy(() -> client.json("s", "p", Map.of()))
+            .isInstanceOf(AiException.class)
+            .hasMessageContaining("key on the server");
+    }
 }

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAiStatus, useCategories, useMe, useUpdateMe } from '@/api/hooks';
 import type { User } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
@@ -10,6 +11,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { money } from '@/lib/format';
 import { exportCsv } from '@/lib/csvFiles';
+import { pickAndRestore, saveBackup } from '@/lib/backupFiles';
 
 function Group({ children }: { children: ReactNode }) {
   const { theme } = useTheme();
@@ -65,6 +67,34 @@ export default function SettingsScreen() {
       setExportState('error');
     }
   };
+  const qc = useQueryClient();
+  const [backupState, setBackupState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const doBackup = async () => {
+    if (backupState === 'busy') return;
+    setBackupState('busy');
+    try {
+      await saveBackup();
+      setBackupState('done');
+    } catch {
+      setBackupState('error');
+    }
+  };
+  const [restore, setRestore] = useState<{ busy?: boolean; text?: string; error?: boolean }>({});
+  const doRestore = async () => {
+    if (restore.busy) return;
+    setRestore({ busy: true });
+    try {
+      const r = await pickAndRestore();
+      if (!r) return setRestore({});
+      await qc.invalidateQueries();
+      const extra = [r.skipped ? `${r.skipped} already here` : '', r.categoriesCreated ? `${r.categoriesCreated} categories added` : '']
+        .filter(Boolean)
+        .join(', ');
+      setRestore({ text: `Restored ${r.restored} entries${extra ? ` (${extra})` : ''}` });
+    } catch (e) {
+      setRestore({ text: e instanceof Error ? e.message : "Couldn't restore", error: true });
+    }
+  };
   const initials = (me?.name ?? '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   return (
@@ -110,6 +140,27 @@ export default function SettingsScreen() {
         />
       </Group>
 
+      <SectionLabel>BACKUP</SectionLabel>
+      <Group>
+        <Row
+          first
+          label="Back up to Google Drive"
+          sub={
+            backupState === 'error'
+              ? "Couldn't make the backup. Check your connection."
+              : 'Everything in one file: entries, tags, categories, budget. Choose Drive in the share menu.'
+          }
+          value={backupState === 'busy' ? 'Preparing…' : backupState === 'done' ? 'Done' : undefined}
+          onPress={doBackup}
+        />
+        <Row
+          label="Restore from backup"
+          sub={restore.text ?? 'Pick your tracker-backup file from Drive or Files. Entries already here are skipped.'}
+          value={restore.busy ? 'Restoring…' : undefined}
+          onPress={doRestore}
+        />
+      </Group>
+
       <SectionLabel>AI</SectionLabel>
       <Group>
         <Row
@@ -129,7 +180,7 @@ export default function SettingsScreen() {
         <Row first label="Sign out" danger onPress={() => void signOut()} />
       </Group>
 
-      <Text style={[styles.version, { color: theme.muted }]}>Version 0.3 · Phase 3</Text>
+      <Text style={[styles.version, { color: theme.muted }]}>Version 0.4</Text>
     </Screen>
   );
 }

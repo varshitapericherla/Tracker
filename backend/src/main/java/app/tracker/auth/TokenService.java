@@ -19,7 +19,7 @@ public class TokenService {
     private final JwtEncoder encoder;
     private final Duration lifetime;
 
-    public TokenService(JwtEncoder encoder, @Value("${app.jwt.lifetime:P30D}") Duration lifetime) {
+    public TokenService(JwtEncoder encoder, @Value("${app.jwt.lifetime:P180D}") Duration lifetime) {
         this.encoder = encoder;
         this.lifetime = lifetime;
     }

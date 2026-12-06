@@ -131,20 +131,21 @@ class GeminiClient implements AiClient {
             return res;
         } catch (RestClientResponseException e) {
             log.warn("Gemini HTTP {}: {}", e.getStatusCode().value(), e.getResponseBodyAsString());
-            throw translate(e.getStatusCode());
+            throw translate(e.getStatusCode(), e.getResponseBodyAsString());
         } catch (RestClientException e) {
             log.warn("Gemini unreachable: {}", e.getMessage());
             throw new AiException(HttpStatus.BAD_GATEWAY, "Couldn't reach the AI service. Try again in a moment.");
         }
     }
 
-    private static AiException translate(HttpStatusCode code) {
+    static AiException translate(HttpStatusCode code, String body) {
         if (code.value() == 429) {
             return new AiException(HttpStatus.TOO_MANY_REQUESTS,
                 "The free AI quota is used up for now. Try again in a minute.");
         }
-        if (code.value() == 401 || code.value() == 403) {
-            return new AiException(HttpStatus.SERVICE_UNAVAILABLE, "The AI key on the server isn't valid.");
+        // Google answers a wrong or revoked key with 400 API_KEY_INVALID, not 401.
+        if (code.value() == 401 || code.value() == 403 || (body != null && body.contains("API_KEY_INVALID"))) {
+            return new AiException(HttpStatus.SERVICE_UNAVAILABLE, "The AI key on the server isn't valid. The app owner needs to update GEMINI_API_KEY.");
         }
         return AiException.failed();
     }

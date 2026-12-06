@@ -150,9 +150,8 @@ export default function HomeScreen() {
   const budgetLine = useMemo(() => {
     if (!insights) return ' ';
     if (insights.budget != null && insights.budgetLeft != null) {
-      return insights.budgetLeft >= 0
-        ? `${money(insights.budgetLeft)} left of ${money(insights.budget)}`
-        : `${money(-insights.budgetLeft)} over your ${money(insights.budget)} budget`;
+      // Left / budget: "₹4,000 / ₹10,000 left", or "−₹1,000 / ₹10,000 left" (red) when over.
+      return `${money(insights.budgetLeft)} / ${money(insights.budget)} left`;
     }
     return `${money(insights.spent)} spent this month`;
   }, [insights]);

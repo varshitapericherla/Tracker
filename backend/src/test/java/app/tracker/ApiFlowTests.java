@@ -79,6 +79,13 @@ class ApiFlowTests {
         mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"X\",\"email\":\"a@example.com\",\"password\":\"password123\"}"))
             .andExpect(status().isConflict());
+
+        // Opening the app swaps the token for a fresh one; without a token it's refused.
+        mvc.perform(auth(post("/api/auth/refresh"), token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.token").isNotEmpty())
+            .andExpect(jsonPath("$.user.email").value("a@example.com"));
+        mvc.perform(post("/api/auth/refresh")).andExpect(status().isUnauthorized());
     }
 
     @Test

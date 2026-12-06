@@ -48,7 +48,8 @@ All `/api/**` calls except auth and ping need `Authorization: Bearer <token>`.
 
 | Method & path | What it does |
 |---|---|
-| `POST /api/auth/signup`, `POST /api/auth/login` | Returns `{ token, user }` (token valid 30 days). Sign-up creates 11 starter categories. |
+| `POST /api/auth/signup`, `POST /api/auth/login` | Returns `{ token, user }` (token valid 180 days). Sign-up creates 11 starter categories. |
+| `POST /api/auth/refresh` | Swaps a valid token for a fresh one; the app calls it on open so people stay signed in |
 | `GET/PATCH /api/me` | Profile, monthly budget, cycle start day, theme, accent |
 | `GET/POST /api/categories`, `PATCH/DELETE /api/categories/{id}` | Categories; delete only works when empty |
 | `PUT /api/categories/order` | Reorder (`{ ids: [...] }`) |
@@ -59,6 +60,7 @@ All `/api/**` calls except auth and ping need `Authorization: Bearer <token>`.
 | `POST /api/import` | Import with a category mapping (`{ fileName, csv, tz, mapping }`); skips entries already in History |
 | `GET /api/import/batches`, `DELETE /api/import/batches/{id}` | Past imports; delete = undo (removes that import's entries) |
 | `GET /api/export?tz=Asia/Kolkata` | All entries as CSV, same format as Tappy |
+| `GET /api/backup`, `POST /api/backup/restore` | Full backup as JSON (profile, categories, entries with tags); restoring skips entries already there |
 | `GET /api/ai/status` | Whether AI is on, and today's AI requests used / daily limit |
 | `POST /api/ai/parse` | Type-to-add: `{ text, tz }` → a filled-in entry to check (nothing is saved) |
 | `GET /api/ai/review?date=YYYY-MM-DD&tz=…` | Monthly review (saved once written; `refresh=true` rewrites, `generate=false` only returns a saved one) |

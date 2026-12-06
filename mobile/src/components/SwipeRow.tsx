@@ -3,13 +3,15 @@ import { Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View } f
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 
-const ACTION_W = 76;
-const OPEN_X = -ACTION_W * 2;
+const ACTION_W = 84;
+/** Row position when open: Edit shows on the right (row moved left), Delete on the left (row moved right). */
+const EDIT_X = -ACTION_W;
+const DELETE_X = ACTION_W;
 
 /** Only one row open at a time. */
 let closeOpenRow: (() => void) | null = null;
 
-/** Swipe left to reveal Edit and Delete. Delete asks once more ("Sure?") before running. */
+/** Short swipe left → Edit. Short swipe right → Delete. One button each side, then tap it. */
 export function SwipeRow({
   children,
   onEdit,
@@ -23,65 +25,82 @@ export function SwipeRow({
 }) {
   const { theme } = useTheme();
   const x = useRef(new Animated.Value(0)).current;
-  const [open, setOpen] = useState(false);
-  const [sure, setSure] = useState(false);
+  const [pos, setPos] = useState(0);
   const useNative = Platform.OS !== 'web';
 
   const animateTo = (to: number) => {
-    Animated.spring(x, { toValue: to, useNativeDriver: useNative, bounciness: 0, speed: 20 }).start();
-    setOpen(to !== 0);
-    if (to === 0) setSure(false);
+    Animated.spring(x, { toValue: to, useNativeDriver: useNative, bounciness: 0, speed: 22 }).start();
+    setPos(to);
   };
   const close = () => animateTo(0);
 
   const pan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
       onPanResponderGrant: () => {
         if (closeOpenRow && closeOpenRow !== closeRef.current) closeOpenRow();
         x.stopAnimation();
       },
       onPanResponderMove: (_, g) => {
-        const base = openRef.current ? OPEN_X : 0;
-        x.setValue(Math.max(OPEN_X - 20, Math.min(0, base + g.dx)));
+        x.setValue(Math.max(EDIT_X - 16, Math.min(DELETE_X + 16, posRef.current + g.dx)));
       },
       onPanResponderRelease: (_, g) => {
-        const base = openRef.current ? OPEN_X : 0;
-        const end = base + g.dx;
-        if (end < OPEN_X / 2 || g.vx < -0.5) {
-          animateRef.current(OPEN_X);
-          closeOpenRow = closeRef.current;
-        } else {
-          animateRef.current(0);
-        }
+        const end = posRef.current + g.dx;
+        // A third of a button (or a quick flick) is enough to open a side.
+        let to = 0;
+        if (end < -ACTION_W / 3 || (g.vx < -0.4 && posRef.current <= 0)) to = EDIT_X;
+        else if (end > ACTION_W / 3 || (g.vx > 0.4 && posRef.current >= 0)) to = DELETE_X;
+        if (posRef.current !== 0 && Math.sign(to) !== Math.sign(posRef.current)) to = 0; // swiping back closes
+        animateRef.current(to);
+        if (to !== 0) closeOpenRow = closeRef.current;
       },
-      onPanResponderTerminate: () => animateRef.current(openRef.current ? OPEN_X : 0),
+      onPanResponderTerminate: () => animateRef.current(posRef.current),
     }),
   ).current;
 
   // PanResponder is created once, so it reads the latest values through refs.
-  const openRef = useRef(open);
+  const posRef = useRef(pos);
   const closeRef = useRef(close);
   const animateRef = useRef(animateTo);
-  openRef.current = open;
+  posRef.current = pos;
   closeRef.current = close;
   animateRef.current = animateTo;
 
   useEffect(() => {
-    if (disabled && open) close();
+    if (disabled && pos !== 0) close();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [disabled]);
 
   if (disabled) return <>{children}</>;
 
+  const hidden = (open: boolean) => ({
+    'aria-hidden': !open,
+    accessibilityElementsHidden: !open,
+    importantForAccessibility: open ? ('auto' as const) : ('no-hide-descendants' as const),
+  });
+
   return (
     <View style={styles.wrap}>
-      {/* Hidden from screen readers until revealed; tapping the row edits anyway. */}
+      {/* Delete sits on the left, under the row; seen when the row moves right. */}
       <Animated.View
-        style={[styles.actions, { opacity: x.interpolate({ inputRange: [-8, 0], outputRange: [1, 0], extrapolate: 'clamp' }) }]}
-        aria-hidden={!open}
-        accessibilityElementsHidden={!open}
-        importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+        style={[styles.side, styles.left, { opacity: x.interpolate({ inputRange: [0, 8], outputRange: [0, 1], extrapolate: 'clamp' }) }]}
+        {...hidden(pos > 0)}
+      >
+        <Pressable
+          onPress={() => {
+            close();
+            onDelete();
+          }}
+          accessibilityRole="button"
+          style={[styles.action, { backgroundColor: theme.danger }]}
+        >
+          <Text style={[styles.actionText, { color: '#fff' }]}>Delete</Text>
+        </Pressable>
+      </Animated.View>
+      {/* Edit sits on the right; seen when the row moves left. */}
+      <Animated.View
+        style={[styles.side, styles.right, { opacity: x.interpolate({ inputRange: [-8, 0], outputRange: [1, 0], extrapolate: 'clamp' }) }]}
+        {...hidden(pos < 0)}
       >
         <Pressable
           onPress={() => {
@@ -93,21 +112,10 @@ export function SwipeRow({
         >
           <Text style={[styles.actionText, { color: theme.text }]}>Edit</Text>
         </Pressable>
-        <Pressable
-          onPress={() => {
-            if (!sure) return setSure(true);
-            close();
-            onDelete();
-          }}
-          accessibilityRole="button"
-          style={[styles.action, { backgroundColor: theme.danger }]}
-        >
-          <Text style={[styles.actionText, { color: '#fff' }]}>{sure ? 'Sure?' : 'Delete'}</Text>
-        </Pressable>
       </Animated.View>
       <Animated.View style={{ transform: [{ translateX: x }], backgroundColor: theme.bg }} {...pan.panHandlers}>
         {children}
-        {open ? <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close actions" /> : null}
+        {pos !== 0 ? <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close actions" /> : null}
       </Animated.View>
     </View>
   );
@@ -115,7 +123,9 @@ export function SwipeRow({
 
 const styles = StyleSheet.create({
   wrap: { position: 'relative', overflow: 'hidden', borderRadius: 14 },
-  actions: { position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row' },
+  side: { position: 'absolute', top: 0, bottom: 0, flexDirection: 'row' },
+  left: { left: 0 },
+  right: { right: 0 },
   action: { width: ACTION_W, alignItems: 'center', justifyContent: 'center' },
   actionText: { fontFamily: fonts.bold, fontSize: 13 },
 });
