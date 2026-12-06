@@ -1,0 +1,170 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { get, send } from './client';
+import type { Category, Insights, PeriodKind, Tag, Transaction, User } from './types';
+
+export const keys = {
+  me: ['me'] as const,
+  categories: ['categories'] as const,
+  transactions: (from?: string, to?: string, categoryId?: string) => ['transactions', from, to, categoryId] as const,
+  insights: (kind: PeriodKind, date: string) => ['insights', kind, date] as const,
+};
+
+/* ---------- reads ---------- */
+
+export const useMe = (enabled = true) => useQuery({ queryKey: keys.me, queryFn: () => get<User>('/api/me'), enabled });
+
+export const useCategories = () =>
+  useQuery({ queryKey: keys.categories, queryFn: () => get<Category[]>('/api/categories') });
+
+export function useTransaction(id: string) {
+  return useQuery({ queryKey: ['transactions', 'one', id], queryFn: () => get<Transaction>(`/api/transactions/${id}`) });
+}
+
+export function useTransactions(range: { from?: Date; to?: Date; categoryId?: string; enabled?: boolean } = {}) {
+  const from = range.from?.toISOString();
+  const to = range.to?.toISOString();
+  const qs = new URLSearchParams();
+  if (from) qs.set('from', from);
+  if (to) qs.set('to', to);
+  if (range.categoryId) qs.set('categoryId', range.categoryId);
+  return useQuery({
+    queryKey: keys.transactions(from, to, range.categoryId),
+    queryFn: () => get<Transaction[]>(`/api/transactions?${qs}`),
+    enabled: range.enabled ?? true,
+  });
+}
+
+export function useInsights(kind: PeriodKind, date: string) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+  return useQuery({
+    queryKey: keys.insights(kind, date),
+    queryFn: () => get<Insights>(`/api/insights?period=${kind}&date=${date}&tz=${encodeURIComponent(tz)}`),
+  });
+}
+
+/* ---------- writes ---------- */
+
+/** After any money change, refresh lists and numbers. */
+function useInvalidateMoney() {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: ['transactions'] });
+    qc.invalidateQueries({ queryKey: ['insights'] });
+  };
+}
+
+export interface NewTransaction {
+  clientId: string;
+  categoryId: string;
+  amount: number;
+  occurredAt: string;
+  note?: string;
+  tag?: Tag | null;
+}
+
+export function useCreateTransaction() {
+  const invalidate = useInvalidateMoney();
+  return useMutation({
+    mutationFn: (t: NewTransaction) => send<Transaction>('POST', '/api/transactions', t),
+    onSettled: invalidate,
+  });
+}
+
+export interface TransactionChanges {
+  categoryId?: string;
+  amount?: number;
+  occurredAt?: string;
+  note?: string;
+  tag?: Tag;
+  clearTag?: boolean;
+}
+
+export function useUpdateTransaction() {
+  const invalidate = useInvalidateMoney();
+  return useMutation({
+    mutationFn: ({ id, ...changes }: TransactionChanges & { id: string }) =>
+      send<Transaction>('PATCH', `/api/transactions/${id}`, changes),
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteTransaction() {
+  const invalidate = useInvalidateMoney();
+  return useMutation({
+    mutationFn: (id: string) => send<void>('DELETE', `/api/transactions/${id}`),
+    onSettled: invalidate,
+  });
+}
+
+export interface CategoryInput {
+  name?: string;
+  emoji?: string;
+  color?: string;
+  monthlyLimit?: number;
+  clearLimit?: boolean;
+  defaultTag?: Tag;
+  clearDefaultTag?: boolean;
+}
+
+function useInvalidateCategories() {
+  const qc = useQueryClient();
+  const money = useInvalidateMoney();
+  return () => {
+    qc.invalidateQueries({ queryKey: keys.categories });
+    money();
+  };
+}
+
+export function useSaveCategory() {
+  const invalidate = useInvalidateCategories();
+  return useMutation({
+    mutationFn: ({ id, ...input }: CategoryInput & { id?: string }) =>
+      id ? send<Category>('PATCH', `/api/categories/${id}`, input) : send<Category>('POST', '/api/categories', input),
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteCategory() {
+  const invalidate = useInvalidateCategories();
+  return useMutation({
+    mutationFn: (id: string) => send<void>('DELETE', `/api/categories/${id}`),
+    onSettled: invalidate,
+  });
+}
+
+export function useMergeCategory() {
+  const invalidate = useInvalidateCategories();
+  return useMutation({
+    mutationFn: ({ id, targetId }: { id: string; targetId: string }) =>
+      send<{ movedEntries: number }>('POST', `/api/categories/${id}/merge-into/${targetId}`),
+    onSettled: invalidate,
+  });
+}
+
+export function useReorderCategories() {
+  const invalidate = useInvalidateCategories();
+  return useMutation({
+    mutationFn: (ids: string[]) => send<void>('PUT', '/api/categories/order', { ids }),
+    onSettled: invalidate,
+  });
+}
+
+export interface MeChanges {
+  name?: string;
+  monthlyBudget?: number;
+  clearBudget?: boolean;
+  cycleStartDay?: number;
+  theme?: User['theme'];
+  accent?: User['accent'];
+}
+
+export function useUpdateMe() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: MeChanges) => send<User>('PATCH', '/api/me', changes),
+    onSuccess: (user) => {
+      qc.setQueryData(keys.me, user);
+      qc.invalidateQueries({ queryKey: ['insights'] });
+    },
+  });
+}

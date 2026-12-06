@@ -1,0 +1,12 @@
+# Reference material: screenshots and the Tappy CSV contain personal data.
+# Kept on this computer only — never pushed.
+REF/
+
+# Local secrets and editor state
+.env
+*.local.json
+.claude/settings.local.json
+
+# OS junk
+Thumbs.db
+.DS_Store

@@ -1,0 +1,117 @@
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useCategories, useMe, useUpdateMe } from '@/api/hooks';
+import type { User } from '@/api/types';
+import { useAuth } from '@/auth/AuthProvider';
+import { Screen } from '@/components/Screen';
+import { Chevron, Segmented, SectionLabel } from '@/components/ui';
+import { useTheme } from '@/theme/ThemeProvider';
+import { fonts } from '@/theme/tokens';
+import { money } from '@/lib/format';
+
+function Group({ children }: { children: ReactNode }) {
+  const { theme } = useTheme();
+  return <View style={[styles.group, { backgroundColor: theme.card }]}>{children}</View>;
+}
+
+function Row({ label, value, sub, onPress, danger, first, right }: { label: string; value?: string; sub?: string; onPress?: () => void; danger?: boolean; first?: boolean; right?: ReactNode }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      style={({ pressed }) => [styles.row, !first && { borderTopWidth: 1, borderTopColor: theme.divider }, pressed && { opacity: 0.7 }]}
+    >
+      <View style={{ flex: 1, paddingVertical: 8 }}>
+        <Text style={[styles.rowLabel, { color: danger ? theme.danger : theme.text }]}>{label}</Text>
+        {sub ? <Text style={[styles.rowSub, { color: theme.muted }]}>{sub}</Text> : null}
+      </View>
+      {right}
+      {value ? <Text style={[styles.rowValue, { color: theme.muted }]}>{value}</Text> : null}
+      {onPress && !danger ? <Chevron color={theme.muted} /> : null}
+    </Pressable>
+  );
+}
+
+const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+
+export default function SettingsScreen() {
+  const { theme, palette, setPalette, modeSetting, setModeSetting } = useTheme();
+  const { signOut } = useAuth();
+  const { data: me } = useMe();
+  const { data: categories } = useCategories();
+  const updateMe = useUpdateMe();
+
+  const setTheme = (t: User['theme']) => {
+    setModeSetting(t);
+    updateMe.mutate({ theme: t });
+  };
+  const setAccent = (a: User['accent']) => {
+    setPalette(a);
+    updateMe.mutate({ accent: a });
+  };
+  const initials = (me?.name ?? '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+
+  return (
+    <Screen title="Settings">
+      <Pressable onPress={() => router.push('/profile')} accessibilityRole="button" style={[styles.profile, { backgroundColor: theme.card }]}>
+        <View style={[styles.avatar, { backgroundColor: theme.accent }]}>
+          <Text style={[styles.avatarText, { color: theme.onAccent }]}>{initials}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.name, { color: theme.text }]}>{me?.name ?? ' '}</Text>
+          <Text style={[styles.rowSub, { color: theme.muted }]}>{me?.email ?? ' '}</Text>
+        </View>
+        <Text style={[styles.rowValue, { color: theme.muted }]}>Edit</Text>
+      </Pressable>
+
+      <SectionLabel>BUDGET</SectionLabel>
+      <Group>
+        <Row first label="Monthly budget" value={me?.monthlyBudget != null ? money(me.monthlyBudget) : 'Not set'} onPress={() => router.push('/profile')} />
+        <Row label="Cycle starts on" value={me ? ordinal(me.cycleStartDay) : ''} onPress={() => router.push('/profile')} />
+        <Row label="Categories & limits" value={categories ? String(categories.length) : ''} onPress={() => router.push('/categories')} />
+      </Group>
+
+      <SectionLabel>APPEARANCE</SectionLabel>
+      <Group>
+        <View style={styles.inlineRow}>
+          <Text style={[styles.rowLabel, { color: theme.text }]}>Theme</Text>
+          <Segmented options={[{ id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }, { id: 'auto', label: 'Auto' }] as const} value={modeSetting} onChange={setTheme} />
+        </View>
+        <View style={[styles.inlineRow, { borderTopWidth: 1, borderTopColor: theme.divider }]}>
+          <Text style={[styles.rowLabel, { color: theme.text }]}>Accent colour</Text>
+          <Segmented options={[{ id: 'lime', label: 'Lime' }, { id: 'lavender', label: 'Lavender' }] as const} value={palette} onChange={setAccent} />
+        </View>
+      </Group>
+
+      <SectionLabel>DATA</SectionLabel>
+      <Group>
+        <Row first label="Import from CSV" sub="Tappy export or any CSV · coming in Phase 2" />
+        <Row label="Export to CSV" sub="Coming in Phase 2" />
+      </Group>
+
+      <SectionLabel>ACCOUNT</SectionLabel>
+      <Group>
+        <Row first label="Sign out" danger onPress={() => void signOut()} />
+      </Group>
+
+      <Text style={[styles.version, { color: theme.muted }]}>Version 0.1 · Phase 1</Text>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 22 },
+  avatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontFamily: fonts.extrabold, fontSize: 18 },
+  name: { fontFamily: fonts.bold, fontSize: 16 },
+  group: { borderRadius: 20, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 16 },
+  inlineRow: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
+  rowLabel: { fontFamily: fonts.semibold, fontSize: 15 },
+  rowSub: { fontFamily: fonts.medium, fontSize: 12, marginTop: 1 },
+  rowValue: { fontFamily: fonts.medium, fontSize: 14 },
+  version: { alignSelf: 'center', fontFamily: fonts.medium, fontSize: 12, marginTop: 8 },
+});
