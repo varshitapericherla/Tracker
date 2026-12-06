@@ -10,11 +10,7 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /actuator/health
     envVars:
-      - key: DB_URL          # jdbc:postgresql://<neon host>/neondb?sslmode=require
-        sync: false
-      - key: DB_USER
-        sync: false
-      - key: DB_PASSWORD
+      - key: DATABASE_URL    # Neon connection string (the direct one, DATABASE_URL_UNPOOLED in .env.local)
         sync: false
       - key: JWT_SECRET      # random base64 value made by Render
         generateValue: true

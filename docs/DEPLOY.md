@@ -15,8 +15,7 @@ never in git.
 ## 1. Database: Neon
 1. Sign up at https://neon.com (no card needed).
 2. Create a project: name `tracker`, region **AWS Asia Pacific (Singapore)**.
-3. Open **Connect**, choose **Parameters only**, and keep the tab open. You need:
-   host, database (`neondb`), user, password.
+3. Link it locally with `neon init` (writes the connection strings to `.env.local`, git-ignored).
 
 ## 2. Code: GitHub
 1. Create an **empty** public repository at https://github.com/new (no README, no .gitignore).
@@ -27,8 +26,8 @@ never in git.
 2. **New → Blueprint**, pick the repository. Render reads `render.yaml` and proposes
    `tracker-api` and `tracker-app`.
 3. Fill in the values it asks for:
-   - `DB_URL` = `jdbc:postgresql://<neon host>/neondb?sslmode=require`
-   - `DB_USER`, `DB_PASSWORD` = from Neon
+   - `DATABASE_URL` = Neon's direct connection string (`DATABASE_URL_UNPOOLED` in the
+     git-ignored `.env.local` that `neon init` wrote, or Neon console → Connect with pooling off)
    - `GEMINI_API_KEY` = your Gemini key
    - `CORS_ORIGINS` = the web app address, e.g. `https://tracker-app.onrender.com`
    - `EXPO_PUBLIC_API_URL` = the API address, e.g. `https://tracker-api.onrender.com`
