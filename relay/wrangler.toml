@@ -1,0 +1,9 @@
+name = "tracker-ai-relay"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Run next to US East so Google sees a supported location.
+[placement]
+region = "aws:us-east-1"
+
+# RELAY_SECRET is set with `npx wrangler secret put RELAY_SECRET` (never in this file).

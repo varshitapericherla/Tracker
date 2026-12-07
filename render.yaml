@@ -16,6 +16,10 @@ services:
         generateValue: true
       - key: GEMINI_API_KEY
         sync: false
+      - key: GEMINI_BASE_URL       # the AI relay, see relay/README.md
+        sync: false
+      - key: GEMINI_RELAY_SECRET
+        sync: false
       - key: CORS_ORIGINS    # the web app's address, e.g. https://tracker-app.onrender.com
         sync: false
 

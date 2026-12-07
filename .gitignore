@@ -12,3 +12,8 @@ Thumbs.db
 .DS_Store
 .neon
 .env.local
+
+# Cloudflare relay: local secrets and build output
+relay/.dev.vars
+relay/.wrangler/
+relay/node_modules/
