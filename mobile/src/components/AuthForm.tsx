@@ -12,7 +12,7 @@ export function AuthForm({ title, subtitle, children, footer }: { title: string;
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={[styles.wrap, { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
         <View style={styles.brand}>
-          <Image source={require('../../assets/icon.png')} style={styles.logo} accessibilityLabel="Daywise owl logo" />
+          <Image source={require('../../assets/icon.png')} style={styles.logo} accessibilityLabel="Daywise clover logo" />
           <Text style={[styles.brandName, { color: theme.text }]}>Daywise</Text>
         </View>
         <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
