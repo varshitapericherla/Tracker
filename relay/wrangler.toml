@@ -7,3 +7,7 @@ compatibility_date = "2026-11-01"
 region = "aws:us-east-1"
 
 # RELAY_SECRET is set with `npx wrangler secret put RELAY_SECRET` (never in this file).
+
+# Keep the free Render API awake: ping it every 10 minutes (GitHub's scheduled jobs run far less often).
+[triggers]
+crons = ["*/10 * * * *"]

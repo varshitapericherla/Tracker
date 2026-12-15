@@ -6,7 +6,14 @@
 const GOOGLE = 'https://generativelanguage.googleapis.com';
 const ALLOWED = /^\/v1beta\/interactions(\/[\w.-]+)?$/;
 
+const API_PING = 'https://tracker-api-y0e0.onrender.com/api/ping';
+
 export default {
+  // Cron trigger (see wrangler.toml): wakes / keeps the API awake so the app opens fast.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(fetch(API_PING, { headers: { 'user-agent': 'tracker-keep-awake' } }).catch(() => {}));
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/health') return new Response('ok');
