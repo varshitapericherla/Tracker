@@ -155,7 +155,7 @@ export default function SettingsScreen() {
         />
         <Row
           label="Restore from backup"
-          sub={restore.text ?? 'Pick your tracker-backup file from Drive or Files. Entries already here are skipped.'}
+          sub={restore.text ?? 'Pick your Daywise backup file from Drive or Files. Entries already here are skipped.'}
           value={restore.busy ? 'Restoring…' : undefined}
           onPress={doRestore}
         />
@@ -180,7 +180,7 @@ export default function SettingsScreen() {
         <Row first label="Sign out" danger onPress={() => void signOut()} />
       </Group>
 
-      <Text style={[styles.version, { color: theme.muted }]}>Version 0.5</Text>
+      <Text style={[styles.version, { color: theme.muted }]}>Version 0.6</Text>
     </Screen>
   );
 }

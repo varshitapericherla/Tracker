@@ -5,7 +5,7 @@ What runs where:
 | Piece | Service | Cost | Notes |
 |---|---|---|---|
 | Database (PostgreSQL) | Neon, free plan | ₹0, no card | Sleeps after 5 min idle, wakes in under a second. 1 GB. |
-| API (Spring Boot) | Render web service, free | ₹0 | https://tracker-api-y0e0.onrender.com · would sleep after 15 min idle, so `.github/workflows/keep-awake.yml` pings it every 10 min. 512 MB RAM. |
+| API (Spring Boot) | Render web service, free | ₹0 | https://tracker-api-y0e0.onrender.com · would sleep after 15 min idle, so the Cloudflare relay pings it every 10 min (cron in `relay/wrangler.toml`; GitHub's `keep-awake.yml` is a backup but only runs a few times a day). 512 MB RAM. |
 | Web app (iPhone home-screen app) | Render static site, free | ₹0 | https://tracker-app-sd15.onrender.com · same React Native code, exported for the web. |
 | AI relay | Cloudflare Worker, free | ₹0 | Gemini refuses Render's Singapore region, so AI calls go through `relay/` (see relay/README.md). |
 | Android app (APK) | Expo EAS Build, free | ₹0 | Up to 15 Android builds; slow queue at busy times. |
@@ -42,6 +42,18 @@ never in git.
 3. Put the API address in `mobile/eas.json` → `build.preview.env.EXPO_PUBLIC_API_URL`.
 4. `npx eas-cli@latest build -p android --profile preview`
 5. When it finishes, open the build link on an Android phone and install (allow "install unknown apps").
+
+### Android updates without reinstalling
+The APK checks for an over-the-air update each time it opens (expo-updates, channel `preview`).
+For changes to screens, text and logic, publish an update instead of building a new APK:
+```powershell
+cd mobile
+npx eas-cli update --channel preview --message "What changed"
+```
+People get it the next time they open the app (it applies on the following open).
+A **new APK is still needed** when native things change: a new native package (like notifications),
+the app name or icon, permissions, or an Expo SDK upgrade. Then bump `version` in `app.json`
+(updates only reach builds with the same version) and build again.
 
 ## 5. iPhone: home-screen app
 1. Open the web app address in **Safari**.

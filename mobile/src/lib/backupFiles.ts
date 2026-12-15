@@ -18,7 +18,7 @@ export interface RestoreResult {
 
 export async function saveBackup(): Promise<void> {
   const json = await getText('/api/backup');
-  const name = `tracker-backup-${isoDate(new Date())}.json`;
+  const name = `daywise-backup-${isoDate(new Date())}.json`;
 
   if (Platform.OS === 'web') {
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -49,7 +49,7 @@ export async function pickAndRestore(): Promise<RestoreResult | null> {
     const parsed = JSON.parse(text);
     if (parsed?.format !== 'tracker-backup') throw new Error();
   } catch {
-    throw new Error("That file isn't a Tracker backup. Choose a tracker-backup-….json file.");
+    throw new Error("That file isn't a Daywise backup. Choose a daywise-backup-….json (or older tracker-backup-….json) file.");
   }
   return api<RestoreResult>('/api/backup/restore', { method: 'POST', body: text });
 }

@@ -77,7 +77,7 @@ public class BackupService {
 
     public RestoreResult restore(UUID userId, Backup backup) {
         if (!BackupController.FORMAT.equals(backup.format()) || backup.version() != 1) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This isn't a Tracker backup file");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This isn't a Daywise backup file");
         }
         User me = users.findById(userId).orElseThrow();
 

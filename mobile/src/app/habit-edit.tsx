@@ -258,7 +258,7 @@ export default function HabitEditScreen() {
     };
     if (reminders.length > 0 && remindersSupported) {
       const ok = await askReminderPermission();
-      if (!ok) setNote('Notifications are off for Tracker, so reminders won’t ring. Turn them on in your phone’s settings.');
+      if (!ok) setNote('Notifications are off for Daywise, so reminders won’t ring. Turn them on in your phone’s settings.');
     }
     save.mutate(
       { id: existing?.id, input },

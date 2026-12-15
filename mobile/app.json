@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "Tracker",
+    "name": "Daywise",
     "slug": "tracker",
     "scheme": "tracker",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -31,7 +31,8 @@
       "expo-font",
       "expo-secure-store",
       "expo-sharing",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-updates"
     ],
     "experiments": {
       "typedRoutes": true
@@ -46,6 +47,14 @@
         "projectId": "b74f1329-aa01-418b-a2f5-c29a82d45aa8"
       }
     },
-    "owner": "lakshmivarshitap"
+    "owner": "lakshmivarshitap",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b74f1329-aa01-418b-a2f5-c29a82d45aa8",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

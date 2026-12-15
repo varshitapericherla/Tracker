@@ -91,6 +91,6 @@ class BackupTests {
         mvc.perform(auth(post("/api/backup/restore"), a)
                 .content("{\"format\":\"something-else\",\"version\":1,\"categories\":[],\"entries\":[]}"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.detail").value("This isn't a Tracker backup file"));
+            .andExpect(jsonPath("$.detail").value("This isn't a Daywise backup file"));
     }
 }

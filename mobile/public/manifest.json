@@ -1,7 +1,7 @@
 {
-  "name": "Tracker",
-  "short_name": "Tracker",
-  "description": "Log expenses in seconds, see where your money goes.",
+  "name": "Daywise",
+  "short_name": "Daywise",
+  "description": "Spend wisely, live wisely: expenses and habits in one calm app.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
