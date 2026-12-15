@@ -68,14 +68,15 @@ export function Field({ label, hint, ...input }: TextInputProps & { label: strin
   );
 }
 
-export function Chip({ label, selected, onPress, left }: { label: string; selected?: boolean; onPress: () => void; left?: ReactNode }) {
+/** onCard: use when the chip sits inside a Card, so it stays visible. */
+export function Chip({ label, selected, onPress, left, onCard }: { label: string; selected?: boolean; onPress: () => void; left?: ReactNode; onCard?: boolean }) {
   const { theme } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
-      style={[styles.chip, { backgroundColor: selected ? theme.text : theme.card }]}
+      style={[styles.chip, { backgroundColor: selected ? theme.text : onCard ? theme.card2 : theme.card }]}
     >
       {left}
       <Text style={[styles.chipText, { color: selected ? theme.bg : theme.muted }]}>{label}</Text>
