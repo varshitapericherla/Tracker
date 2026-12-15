@@ -1,6 +1,6 @@
 import Svg, { Circle, Path } from 'react-native-svg';
 
-export type IconName = 'history' | 'insights' | 'home' | 'invest' | 'me';
+export type IconName = 'history' | 'insights' | 'home' | 'habits' | 'me';
 
 // Stroke icons from the mockups (24×24 grid, stroke 2).
 export function Icon({ name, color, size = 22 }: { name: IconName; color: string; size?: number }) {
@@ -15,10 +15,10 @@ export function Icon({ name, color, size = 22 }: { name: IconName; color: string
         </>
       )}
       {name === 'home' && <Path {...common} d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />}
-      {name === 'invest' && (
+      {name === 'habits' && (
         <>
-          <Path {...common} d="M3 17l6-6 4 4 8-8" />
-          <Path {...common} d="M15 7h6v6" />
+          <Circle {...common} cx={12} cy={12} r={9} />
+          <Path {...common} d="m8 12.5 2.7 2.7L16.5 9" />
         </>
       )}
       {name === 'me' && (

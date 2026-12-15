@@ -11,7 +11,7 @@ export const TABS = [
   { name: 'history', href: '/history', icon: 'history', label: 'History' },
   { name: 'insights', href: '/insights', icon: 'insights', label: 'Insights' },
   { name: 'index', href: '/', icon: 'home', label: 'Home' },
-  { name: 'invest', href: '/invest', icon: 'invest', label: 'Invest' },
+  { name: 'habits', href: '/habits', icon: 'habits', label: 'Habits' },
   { name: 'me', href: '/me', icon: 'me', label: 'Me' },
 ] as const;
 

@@ -155,7 +155,7 @@ export default function CategoriesScreen() {
                 <Text style={styles.emoji}>{c.emoji}</Text>
                 <Text style={[styles.name, { color: theme.text }]}>{c.name}</Text>
                 <Text style={[styles.limit, { color: theme.muted }]}>
-                  {c.type === 'LENDING' ? 'Not spending' : c.monthlyLimit != null ? `${money(c.monthlyLimit)} limit` : 'No limit'}
+                  {c.type === 'LENDING' ? 'Counts lent minus paid back' : c.monthlyLimit != null ? `${money(c.monthlyLimit)} limit` : 'No limit'}
                 </Text>
               </Pressable>
               <View

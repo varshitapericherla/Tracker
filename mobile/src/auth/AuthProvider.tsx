@@ -5,6 +5,8 @@ import { keys } from '@/api/hooks';
 import type { AuthResponse } from '@/api/types';
 import { loadToken, saveToken } from './tokenStore';
 import { clearQueue } from '@/offline/queue';
+import { clearHabitQueue } from '@/offline/habitQueue';
+import { clearReminders } from '@/lib/reminders';
 
 interface AuthContextValue {
   ready: boolean; // finished reading the saved token
@@ -75,6 +77,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Explicit sign out also drops unsent offline entries (an expired login keeps them).
       signOut: async () => {
         await clearQueue();
+        await clearHabitQueue();
+        await clearReminders().catch(() => {});
         await apply(null);
       },
     }),

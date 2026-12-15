@@ -12,6 +12,8 @@ export interface RestoreResult {
   restored: number;
   skipped: number;
   categoriesCreated: number;
+  habitsCreated?: number;
+  habitDaysRestored?: number;
 }
 
 export async function saveBackup(): Promise<void> {

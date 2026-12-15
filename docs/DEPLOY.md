@@ -5,8 +5,9 @@ What runs where:
 | Piece | Service | Cost | Notes |
 |---|---|---|---|
 | Database (PostgreSQL) | Neon, free plan | ₹0, no card | Sleeps after 5 min idle, wakes in under a second. 1 GB. |
-| API (Spring Boot) | Render web service, free | ₹0 | Sleeps after 15 min idle; the first request then takes about a minute. 512 MB RAM. |
-| Web app (iPhone home-screen app) | Render static site, free | ₹0 | Same React Native code, exported for the web. |
+| API (Spring Boot) | Render web service, free | ₹0 | https://tracker-api-y0e0.onrender.com · would sleep after 15 min idle, so `.github/workflows/keep-awake.yml` pings it every 10 min. 512 MB RAM. |
+| Web app (iPhone home-screen app) | Render static site, free | ₹0 | https://tracker-app-sd15.onrender.com · same React Native code, exported for the web. |
+| AI relay | Cloudflare Worker, free | ₹0 | Gemini refuses Render's Singapore region, so AI calls go through `relay/` (see relay/README.md). |
 | Android app (APK) | Expo EAS Build, free | ₹0 | Up to 15 Android builds; slow queue at busy times. |
 
 Secrets (database password, JWT secret, Gemini key) live only in the Render dashboard,
@@ -29,7 +30,7 @@ never in git.
    - `DATABASE_URL` = Neon's direct connection string (`DATABASE_URL_UNPOOLED` in the
      git-ignored `.env.local` that `neon init` wrote, or Neon console → Connect with pooling off)
    - `GEMINI_API_KEY` = your Gemini key
-   - `CORS_ORIGINS` = the web app address, e.g. `https://tracker-app.onrender.com`
+   - `CORS_ORIGINS` = the web app address, `https://tracker-app-sd15.onrender.com`
    - `EXPO_PUBLIC_API_URL` = the API address, e.g. `https://tracker-api-y0e0.onrender.com`
    (Render shows each service's address once it's created; if they differ from the examples,
    update these two values and redeploy.)

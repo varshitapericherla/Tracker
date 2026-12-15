@@ -2,6 +2,7 @@ package app.tracker.backup;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import app.tracker.category.CategoryType;
 import app.tracker.category.Tag;
+import app.tracker.habit.HabitController.HabitInput;
 import app.tracker.transaction.Transaction;
 import app.tracker.user.CurrentUser;
 import jakarta.validation.Valid;
@@ -64,15 +66,22 @@ public class BackupController {
         Tag tag,
         Transaction.Source source) {}
 
+    /** A habit as you'd create it, plus when it started. categoryId points into categories. */
+    public record BackupHabit(@NotNull UUID id, @NotNull @Valid HabitInput habit, LocalDate startDate, int sortOrder) {}
+
+    public record BackupHabitLog(@NotNull UUID habitId, @NotNull LocalDate day, int value, boolean skipped) {}
+
     public record Backup(
         @NotBlank String format,
         int version,
         Instant createdAt,
         @Valid Profile profile,
         @NotNull @Size(max = 500) List<@Valid BackupCategory> categories,
-        @NotNull @Size(max = 100_000) List<@Valid BackupEntry> entries) {}
+        @NotNull @Size(max = 100_000) List<@Valid BackupEntry> entries,
+        @Size(max = 50) List<@Valid BackupHabit> habits,               // missing in files from before habits
+        @Size(max = 200_000) List<@Valid BackupHabitLog> habitLogs) {}
 
-    public record RestoreResult(int restored, int skipped, int categoriesCreated) {}
+    public record RestoreResult(int restored, int skipped, int categoriesCreated, int habitsCreated, int habitDaysRestored) {}
 
     private final BackupService backups;
 

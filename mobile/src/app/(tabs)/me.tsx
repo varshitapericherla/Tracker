@@ -87,7 +87,7 @@ export default function SettingsScreen() {
       const r = await pickAndRestore();
       if (!r) return setRestore({});
       await qc.invalidateQueries();
-      const extra = [r.skipped ? `${r.skipped} already here` : '', r.categoriesCreated ? `${r.categoriesCreated} categories added` : '']
+      const extra = [r.skipped ? `${r.skipped} already here` : '', r.categoriesCreated ? `${r.categoriesCreated} categories added` : '', r.habitsCreated ? `${r.habitsCreated} habits added` : '']
         .filter(Boolean)
         .join(', ');
       setRestore({ text: `Restored ${r.restored} entries${extra ? ` (${extra})` : ''}` });
@@ -180,7 +180,7 @@ export default function SettingsScreen() {
         <Row first label="Sign out" danger onPress={() => void signOut()} />
       </Group>
 
-      <Text style={[styles.version, { color: theme.muted }]}>Version 0.4</Text>
+      <Text style={[styles.version, { color: theme.muted }]}>Version 0.5</Text>
     </Screen>
   );
 }

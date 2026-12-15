@@ -5,6 +5,9 @@ import type {
   AiReview,
   AiStatus,
   Category,
+  Habit,
+  HabitHistory,
+  HabitInput,
   ChatTurn,
   ImportBatch,
   ImportMapping,
@@ -17,6 +20,7 @@ import type {
   User,
 } from './types';
 import { enqueue } from '@/offline/queue';
+import { enqueueHabitLog, sendHabitLog, type HabitLog } from '@/offline/habitQueue';
 
 export const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
 
@@ -68,6 +72,7 @@ function useInvalidateMoney() {
   return () => {
     qc.invalidateQueries({ queryKey: ['transactions'] });
     qc.invalidateQueries({ queryKey: ['insights'] });
+    qc.invalidateQueries({ queryKey: ['habits'] }); // money habits read entries
   };
 }
 
@@ -307,5 +312,88 @@ export function useAsk() {
     mutationFn: (body: { question: string; history: ChatTurn[] }) =>
       send<{ answer: string }>('POST', '/api/ai/ask', { ...body, tz: timeZone() }),
     onSettled: refresh,
+  });
+}
+
+/* ---------- habits ---------- */
+
+const tzParam = () => `tz=${encodeURIComponent(timeZone())}`;
+
+export const useHabits = () =>
+  useQuery({ queryKey: ['habits', 'list'], queryFn: () => get<Habit[]>(`/api/habits?${tzParam()}`) });
+
+export function useHabitHistory(id: string, from: string, to: string) {
+  return useQuery({
+    queryKey: ['habits', 'history', id, from, to],
+    queryFn: () => get<HabitHistory>(`/api/habits/${id}/history?from=${from}&to=${to}&${tzParam()}`),
+  });
+}
+
+export function useSaveHabit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: HabitInput }) =>
+      id ? send<Habit>('PUT', `/api/habits/${id}?${tzParam()}`, input) : send<Habit>('POST', `/api/habits?${tzParam()}`, input),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['habits'] }),
+  });
+}
+
+export function useDeleteHabit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => send<void>('DELETE', `/api/habits/${id}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['habits'] }),
+  });
+}
+
+export function useReorderHabits() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => send<void>('POST', '/api/habits/reorder', { ids }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['habits'] }),
+  });
+}
+
+/**
+ * Ticks / counts / skips a day. The screen updates at once; with no connection the tick
+ * waits on the phone and is sent later.
+ */
+export function useLogHabit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (log: HabitLog): Promise<{ queued: boolean; habit?: Habit }> => {
+      try {
+        return { queued: false, habit: await sendHabitLog(log) as Habit };
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) {
+          await enqueueHabitLog(log);
+          return { queued: true };
+        }
+        throw e;
+      }
+    },
+    onMutate: async (log) => {
+      await qc.cancelQueries({ queryKey: ['habits', 'list'] });
+      const before = qc.getQueryData<Habit[]>(['habits', 'list']);
+      qc.setQueryData<Habit[]>(['habits', 'list'], (list) =>
+        list?.map((h) => {
+          if (h.id !== log.habitId || h.today.day !== log.day) return h;
+          const done = h.kind !== 'MONEY' && log.value >= h.today.target;
+          const state = log.skipped ? 'SKIPPED' : done ? 'DONE' : h.kind === 'MONEY' ? h.today.state : 'PENDING';
+          return { ...h, today: { ...h.today, value: log.value, skipped: log.skipped, state } };
+        }),
+      );
+      return { before };
+    },
+    onSuccess: (res) => {
+      if (res.habit) {
+        const fresh = res.habit;
+        qc.setQueryData<Habit[]>(['habits', 'list'], (list) => list?.map((h) => (h.id === fresh.id ? fresh : h)));
+      }
+    },
+    onError: (_e, _log, ctx) => {
+      if (ctx?.before) qc.setQueryData(['habits', 'list'], ctx.before);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['habits', 'history'] }),
   });
 }

@@ -28,7 +28,7 @@ let savedChat: Message[] = [];
 
 /** Questions built from your own numbers, so they're worth asking. */
 function buildSuggestions(month?: Insights, last?: Insights): string[] {
-  const out: string[] = [];
+  const out: string[] = ["Today's stats", 'How are my habits going this week?'];
   const monthName = month ? MONTHS_LONG[parseIsoDate(month.start).getMonth()] : 'this month';
   const lastName = last ? MONTHS_LONG[parseIsoDate(last.start).getMonth()] : 'last month';
   const top = month?.byCategory[0];
@@ -40,6 +40,7 @@ function buildSuggestions(month?: Insights, last?: Insights): string[] {
   const lastSecond = last?.byCategory[1] ?? last?.byCategory[0];
   if (lastSecond) out.push(`How much did I spend on ${lastSecond.name} in ${lastName}?`);
   out.push('How much was Need vs Want this month?');
+  out.push('How many no-spend days did I have this month?');
   out.push('Where could I cut back next month?');
   return out;
 }

@@ -130,7 +130,7 @@ class ApiFlowTests {
     }
 
     @Test
-    void owedToYouIsNotSpending() throws Exception {
+    void oweMeCountsNetInSpending() throws Exception {
         String token = signup("d@example.com");
         String body = mvc.perform(auth(post("/api/categories"), token)
                 .content("{\"name\":\"Owe me\",\"emoji\":\"🤝\",\"color\":\"#C4C9D2\"}"))
@@ -143,7 +143,7 @@ class ApiFlowTests {
         mvc.perform(auth(post("/api/transactions"), token).content("{\"categoryId\":\"" + oweMe + "\",\"amount\":-2000}"));
 
         mvc.perform(auth(get("/api/insights"), token))
-            .andExpect(jsonPath("$.spent").value(0))
+            .andExpect(jsonPath("$.spent").value(3000.0))
             .andExpect(jsonPath("$.owedToYou").value(3000.0));
     }
 

@@ -2,6 +2,7 @@ package app.tracker.backup;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -18,11 +19,16 @@ import org.springframework.web.server.ResponseStatusException;
 import app.tracker.backup.BackupController.Backup;
 import app.tracker.backup.BackupController.BackupCategory;
 import app.tracker.backup.BackupController.BackupEntry;
+import app.tracker.backup.BackupController.BackupHabit;
+import app.tracker.backup.BackupController.BackupHabitLog;
 import app.tracker.backup.BackupController.Profile;
 import app.tracker.backup.BackupController.RestoreResult;
 import app.tracker.category.Category;
 import app.tracker.category.CategoryRepository;
 import app.tracker.category.CategoryType;
+import app.tracker.habit.Habit;
+import app.tracker.habit.HabitController.HabitInput;
+import app.tracker.habit.HabitService;
 import app.tracker.transaction.Transaction;
 import app.tracker.transaction.TransactionRepository;
 import app.tracker.user.User;
@@ -37,8 +43,11 @@ public class BackupService {
     private final UserRepository users;
     private final CategoryRepository categories;
     private final TransactionRepository transactions;
+    private final HabitService habits;
 
-    public BackupService(UserRepository users, CategoryRepository categories, TransactionRepository transactions) {
+    public BackupService(UserRepository users, CategoryRepository categories, TransactionRepository transactions,
+                         HabitService habits) {
+        this.habits = habits;
         this.users = users;
         this.categories = categories;
         this.transactions = transactions;
@@ -55,7 +64,15 @@ public class BackupService {
         List<BackupEntry> entries = transactions.findAllForExport(userId).stream()
             .map(t -> new BackupEntry(t.getCategoryId(), t.getAmount(), t.getOccurredAt(), t.getNote(), t.getTag(), t.getSource()))
             .toList();
-        return new Backup(BackupController.FORMAT, 1, Instant.now(), profile, cats, entries);
+        List<BackupHabit> habitList = habits.allForBackup(userId).stream()
+            .map(h -> new BackupHabit(h.getId(), new HabitInput(h.getName(), h.getEmoji(), h.getColor(), h.getKind(),
+                h.getTarget(), h.getSchedule(), h.getWeekdaysMask(), h.getMonthDaysMask(), h.getTimesPerPeriod(),
+                h.getEveryHours(), time(h.getWindowFrom()), time(h.getWindowUntil()), h.getMoneyRule(), h.getCategoryId(),
+                h.getAmount(), h.reminderList()), h.getStartDate(), h.getSortOrder()))
+            .toList();
+        List<BackupHabitLog> logs = habits.logsForBackup(userId).stream()
+            .map(l -> new BackupHabitLog(l.habitId(), l.day(), l.value(), l.skipped())).toList();
+        return new Backup(BackupController.FORMAT, 1, Instant.now(), profile, cats, entries, habitList, logs);
     }
 
     public RestoreResult restore(UUID userId, Backup backup) {
@@ -124,7 +141,40 @@ public class BackupService {
             if (p.theme() != null && THEMES.contains(p.theme())) me.setTheme(p.theme());
             if (p.accent() != null && List.of("lime", "lavender").contains(p.accent())) me.setAccent(p.accent());
         }
-        return new RestoreResult(toSave.size(), skipped, created);
+        // Habits: same name (any case) → keep yours; otherwise add it. Days already logged here win.
+        int habitsCreated = 0;
+        int daysRestored = 0;
+        if (backup.habits() != null) {
+            List<Habit> myHabits = new ArrayList<>(habits.allForBackup(userId));
+            int habitOrder = myHabits.stream().mapToInt(Habit::getSortOrder).max().orElse(-1) + 1;
+            Map<UUID, UUID> habitFor = new HashMap<>();
+            for (BackupHabit bh : backup.habits()) {
+                String key = bh.habit().name().trim().toLowerCase(Locale.ROOT);
+                Habit same = myHabits.stream().filter(h -> h.getName().toLowerCase(Locale.ROOT).equals(key)).findFirst().orElse(null);
+                if (same == null) {
+                    HabitInput in = bh.habit();
+                    UUID cat = in.categoryId() == null ? null : categoryFor.get(in.categoryId());
+                    in = new HabitInput(in.name(), in.emoji(), in.color(), in.kind(), in.target(), in.schedule(),
+                        in.weekdaysMask(), in.monthDaysMask(), in.timesPerPeriod(), in.everyHours(), in.windowFrom(),
+                        in.windowUntil(), in.moneyRule(), cat, in.amount(), in.reminders());
+                    same = new Habit(userId, bh.startDate() == null ? LocalDate.now() : bh.startDate(), habitOrder++);
+                    habits.apply(userId, same, in);
+                    habits.saveRestored(same);
+                    myHabits.add(same);
+                    habitsCreated++;
+                }
+                habitFor.put(bh.id(), same.getId());
+            }
+            for (BackupHabitLog l : backup.habitLogs() == null ? List.<BackupHabitLog>of() : backup.habitLogs()) {
+                UUID hid = habitFor.get(l.habitId());
+                if (hid != null && habits.restoreLog(hid, l.day(), l.value(), l.skipped())) daysRestored++;
+            }
+        }
+        return new RestoreResult(toSave.size(), skipped, created, habitsCreated, daysRestored);
+    }
+
+    private static String time(java.time.LocalTime t) {
+        return t == null ? null : t.toString();
     }
 
     private static String key(Instant at, BigDecimal amount, UUID categoryId, String note) {

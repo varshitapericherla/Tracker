@@ -15,6 +15,7 @@ import app.tracker.category.CategoryController.CategoryDto;
 import app.tracker.category.CategoryController.CreateCategory;
 import app.tracker.category.CategoryController.MergeResult;
 import app.tracker.category.CategoryController.UpdateCategory;
+import app.tracker.habit.HabitRepository;
 import app.tracker.transaction.TransactionRepository;
 
 @Service
@@ -23,8 +24,10 @@ public class CategoryService {
 
     private final CategoryRepository categories;
     private final TransactionRepository transactions;
+    private final HabitRepository habits;
 
-    public CategoryService(CategoryRepository categories, TransactionRepository transactions) {
+    public CategoryService(CategoryRepository categories, TransactionRepository transactions, HabitRepository habits) {
+        this.habits = habits;
         this.categories = categories;
         this.transactions = transactions;
     }
@@ -84,6 +87,7 @@ public class CategoryService {
         Category source = get(userId, sourceId);
         Category target = get(userId, targetId);
         int moved = transactions.moveCategory(userId, source.getId(), target.getId());
+        habits.moveCategory(userId, source.getId(), target.getId());
         categories.delete(source);
         return new MergeResult(moved, CategoryDto.of(target));
     }

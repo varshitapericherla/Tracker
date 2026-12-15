@@ -60,7 +60,9 @@ All `/api/**` calls except auth and ping need `Authorization: Bearer <token>`.
 | `POST /api/import` | Import with a category mapping (`{ fileName, csv, tz, mapping }`); skips entries already in History |
 | `GET /api/import/batches`, `DELETE /api/import/batches/{id}` | Past imports; delete = undo (removes that import's entries) |
 | `GET /api/export?tz=Asia/Kolkata` | All entries as CSV, same format as Tappy |
-| `GET /api/backup`, `POST /api/backup/restore` | Full backup as JSON (profile, categories, entries with tags); restoring skips entries already there |
+| `GET /api/backup`, `POST /api/backup/restore` | Full backup as JSON (profile, categories, entries with tags, habits and their days); restoring skips what's already there |
+| `GET/POST /api/habits`, `PUT/DELETE /api/habits/{id}`, `POST /api/habits/reorder` | Habits with today's state, streaks and month % (money habits are worked out from entries) |
+| `PUT /api/habits/{id}/log`, `GET /api/habits/{id}/history?from&to` | Set a day's tick / count / skip; day-by-day states for the calendar |
 | `GET /api/ai/status` | Whether AI is on, and today's AI requests used / daily limit |
 | `POST /api/ai/parse` | Type-to-add: `{ text, tz }` → a filled-in entry to check (nothing is saved) |
 | `GET /api/ai/review?date=YYYY-MM-DD&tz=…` | Monthly review (saved once written; `refresh=true` rewrites, `generate=false` only returns a saved one) |

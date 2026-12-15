@@ -28,7 +28,7 @@ Mockups: https://claude.ai/artifact/EHFFQ3yEBx5GTXpewsnX5B
 - **Optional accent:** Lavender (`#B9A8FF` dark / `#5B47C9` light), chosen in Settings › Accent colour.
 - Everything else stays neutral; category colours appear only in charts and bars. Emojis sit on neutral circles.
 - Rounded "pill" chips, soft cards, one friendly rounded font (e.g. Plus Jakarta Sans / Nunito).
-- Bottom nav: a **floating pill bar with a sliding highlight** (it glides to the active tab; you can also swipe between screens): **History · Insights · Home · Invest · Me**, with Home in the middle. Settings & account live under Me. Need/Want/Growth/Invest is chosen right after picking a category (not a separate row). Categories are one scrollable row. One accent colour per theme; palette still being chosen (lime / lavender / sage).
+- Bottom nav: a **floating pill bar with a sliding highlight** (it glides to the active tab; you can also swipe between screens): **History · Insights · Home · Habits · Me**, with Home in the middle. Settings & account live under Me. Need/Want/Growth/Invest is chosen right after picking a category (not a separate row). Categories are one scrollable row. One accent colour per theme; palette still being chosen (lime / lavender / sage).
 - Insights gets a **donut (pie) chart** on top, with the category list + progress bars below.
 - Home differs from Tappy: budget ring + greeting on top, a **Spent / Received** switch instead of a Credit button, categories as 2-row emoji tiles instead of one pill row.
 
@@ -49,8 +49,7 @@ Names stay short (one word where possible). **Any emoji and any name** can be us
 **Suggestions** (shown as dotted-outline tiles; one tap adds them, otherwise they stay hidden):
 🎁 Gifts · 👨‍👩‍👧 Family · 📚 Learning · 🔁 Subscriptions · 🤝 Owe me
 
-**Owe me is optional.** Only when the user adds it does it behave as a *Lending* category: + = you paid for someone, − = they paid you back; it shows "Pending to get back: ₹X" and doesn't count as spending. Who owes you stays in the note.
-(Phase 4 adds an optional *Investment* type for SIPs.)
+**Owe me is optional.** Only when the user adds it does it behave as a *Lending* category: + = you paid for someone, − = they paid you back; it shows "Pending to get back: ₹X" and counts toward spending **net**: lent ₹4,000 then got ₹3,000 back = ₹1,000 in your totals (same as Tappy; decided 2026-12-15). Who owes you stays in the note.
 
 Each category has: name, emoji, colour, optional **monthly limit**, optional **default tag** (e.g. Learning → Growth), and sort order.
 
@@ -94,12 +93,54 @@ import_batches(id, user_id, file_name, rows_imported, rows_skipped, created_at)
 
 **Cost control:** free-tier AI provider during development; per-user daily limit on AI calls; AI features are optional and the app works fully without them.
 
-## 9. Investments (Phase 4)
-- Holdings: mutual funds (scheme, units, avg NAV), stocks (symbol, qty, avg price), SIPs (amount, date, fund).
-- Add by hand or import a Zerodha Console holdings CSV.
-- Mutual fund NAV auto-updates daily from AMFI's free NAV file.
-- SIP payments are logged as **Investment** type, so the budget shows "spent ₹X · invested ₹Y".
-- Tracking only: no buying or selling inside the app.
+## 9. Habits (Phase 4)
+Decided 2026-12-13: the **Invest tab becomes Habits**. Investment tracking was dropped as too complex (outside price feeds, a different import for every broker). The Invest *tag* on entries stays.
+
+**The idea:** a simple habit tracker with **money habits built in**. Normal habits you tick yourself, plus habits the app ticks by itself from your entries, which ordinary habit apps can't do.
+
+**Kinds of habit**
+- **Yes / No:** "Gym", "Read 20 min". One tap to tick.
+- **Count:** with a daily target, e.g. "Water 8 glasses". Tap adds 1; long-press sets the number.
+- **Money (automatic):** checked from your entries at the end of the day:
+  - No-spend day (nothing spent at all).
+  - Stay under my daily budget (uses the safe-to-spend amount).
+  - Don't spend on a chosen category today (e.g. no Food delivery, no Shopping).
+  - Spend under ₹X on a category today.
+- **Schedule:**
+  - Every day · chosen weekdays (Mon/Wed/Fri) · X times a week (weekly = 1 a week).
+  - Chosen dates of the month (e.g. the 1st and 15th) · X times a month.
+  - **Hourly:** every N hours in a window, e.g. water every 2 h from 08:00 to 22:00. The day's target is the number of slots, and each slot gets a reminder.
+
+**What you see (Habits tab)**
+- Today: a ring "3 of 5 done" and today's habits as big tappable rows (emoji, name, streak 🔥).
+- Each habit: current and best streak, a calendar heatmap of the last months, and this month's %.
+- **Skip** a day (sick, travelling) without breaking the streak.
+- Money habits show live: "No-spend day · so far ✓" turns into ✗ the moment you add a spending entry.
+
+**Reminders:** each habit can have **several reminder times you pick** (e.g. 07:00 and 21:30), fired only on the days the habit is due (weekly on its weekdays, monthly on its dates, hourly on every slot). Phone notifications are local, so they work offline and are free. Android app first; the iPhone home-screen web app has limited notification support, so reminders there come later.
+
+**Also**
+- Ticks save instantly and sync later, like entries (offline queue).
+- **The money bot knows habits and days.** New bot tools: `get_habits` (streaks, done vs due, money-habit results for any range) and `get_day` (one day's spending, entries and habits). So it can answer "Today's stats", "How's my gym streak?", "How many no-spend days this month?", "Did I stay under budget this week?". The Ask screen gets these as one-tap prompts, and the monthly review mentions habits.
+- Backup and restore include habits.
+- Starter suggestions (dotted tiles, like category suggestions): No-spend day, Under budget, Cook at home, Gym, Read, Water.
+
+**Data model (new tables)**
+```
+habits(id, user_id, name, emoji, color, kind[CHECK|COUNT|MONEY], target,
+       schedule[DAILY|WEEKDAYS|TIMES_PER_WEEK|MONTH_DAYS|TIMES_PER_MONTH|HOURLY],
+       weekdays_mask, month_days_mask, times_per_period, every_hours, window_from, window_until,
+       money_rule[NO_SPEND|UNDER_DAILY_BUDGET|NO_CATEGORY|UNDER_AMOUNT], category_id, amount,
+       reminders ("07:00,21:30"), sort_order, archived, created_at)
+habit_logs(habit_id, day, value, skipped, client_id, updated_at)      -- one row per habit per day; money habits are computed
+```
+
+**Build order**
+1. Backend: habits + logs, streaks and stats, money-habit checks from entries, tests.
+2. Habits tab: today list, tick / count / skip, add & edit habit with suggestions.
+3. Habit detail: streaks, heatmap, month %.
+4. Reminders (Android), offline ticks, backup/restore, money bot + review.
+5. Deploy, new APK.
 
 ## 10. Phases
 | Phase | What you get |
@@ -108,7 +149,7 @@ import_batches(id, user_id, file_name, rows_imported, rows_skipped, created_at)
 | **1. Core** ✅ | Sign up/login, categories (add/edit/reorder/merge, suggestions incl. Owe me as Lending), Home keypad with tag pop-up, History (edit/delete), Insights with donut + limits + N/W/G/I split, category detail, budget & cycle day, theme/accent saved to account. |
 | **2. Your extras** ✅ | CSV import (with mapping, dedupe, undo) & export, move selected entries, offline save queue, swipe-to-edit/delete, drag-to-reorder. |
 | **3. AI** ✅ | Type-to-add, monthly review, Ask my money. |
-| **4. Investments** | Holdings, SIPs, MF NAV updates. |
+| **4. Habits** | Habit tracker with automatic money habits, streaks, reminders. (Replaces the dropped investments idea.) |
 | **5. Ship & polish** | Host backend, build APK, share link / Play Store, extract one microservice, MCP server. |
 
 ## 11. Folder structure

@@ -196,7 +196,7 @@ class AiFeatureTests {
     }
 
     @Test
-    void askReadsOnlyMyNumbersAndLendingIsNotSpending() throws Exception {
+    void askReadsOnlyMyNumbersAndCountsLendingNet() throws Exception {
         String alice = signup("ask@example.com");
         String bob = signup("ask-bob@example.com");
         String oweMe = JsonPath.read(mvc.perform(auth(post("/api/categories"), alice)
@@ -211,7 +211,7 @@ class AiFeatureTests {
                 "{\"question\":\"How much did I spend in November?\",\"tz\":\"Asia/Kolkata\","
                 + "\"history\":[{\"role\":\"user\",\"text\":\"hi\"},{\"role\":\"assistant\",\"text\":\"Hello!\"}]}"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.answer").value("spent=80 lent=500"));
+            .andExpect(jsonPath("$.answer").value("spent=580 lent=500"));
         assertThat(fake.lastPrompt).contains("They: hi").contains("You: Hello!").endsWith("Question: How much did I spend in November?");
     }
 }

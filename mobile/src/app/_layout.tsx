@@ -64,6 +64,8 @@ function RootStack() {
         <Stack.Screen name="import" />
         <Stack.Screen name="review" />
         <Stack.Screen name="ask" />
+        <Stack.Screen name="habit/[id]" />
+        <Stack.Screen name="habit-edit" options={{ presentation: 'modal' }} />
       </Stack>
     </>
   );

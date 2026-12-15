@@ -3,6 +3,9 @@ import { AppState } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
 import { flushQueue, loadQueue, usePendingEntries } from './queue';
+import { flushHabitQueue, hasPendingHabitLogs } from './habitQueue';
+import { useHabits } from '@/api/hooks';
+import { syncReminders } from '@/lib/reminders';
 
 const RETRY_MS = 20_000;
 
@@ -23,6 +26,7 @@ export function OfflineSync() {
         if (sent > 0) {
           qc.invalidateQueries({ queryKey: ['transactions'] });
           qc.invalidateQueries({ queryKey: ['insights'] });
+          qc.invalidateQueries({ queryKey: ['habits'] });
         }
       });
     void run();
@@ -36,5 +40,30 @@ export function OfflineSync() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn, pending.length > 0, qc]);
 
+  // Habit ticks made offline: sent on start, when the app comes back, and every 20 s.
+  useEffect(() => {
+    if (!signedIn) return;
+    const run = async () => {
+      if (!(await hasPendingHabitLogs())) return;
+      if ((await flushHabitQueue()) > 0) qc.invalidateQueries({ queryKey: ['habits'] });
+    };
+    void run();
+    const timer = setInterval(run, RETRY_MS);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && void run());
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [signedIn, qc]);
+
+  return signedIn ? <ReminderSync /> : null;
+}
+
+/** Keeps the phone's habit reminders in step with the habits (also after a restore or on a new phone). */
+function ReminderSync() {
+  const { data } = useHabits();
+  useEffect(() => {
+    if (data) syncReminders(data).catch(() => {});
+  }, [data]);
   return null;
 }

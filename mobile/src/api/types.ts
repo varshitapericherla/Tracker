@@ -147,3 +147,72 @@ export interface ChatTurn {
   role: 'user' | 'assistant';
   text: string;
 }
+
+/* ---------- habits ---------- */
+
+export type HabitKind = 'CHECK' | 'COUNT' | 'MONEY';
+export type HabitSchedule = 'DAILY' | 'WEEKDAYS' | 'TIMES_PER_WEEK' | 'MONTH_DAYS' | 'TIMES_PER_MONTH' | 'HOURLY';
+export type MoneyRule = 'NO_SPEND' | 'UNDER_DAILY_BUDGET' | 'NO_CATEGORY' | 'UNDER_AMOUNT';
+export type DayState = 'DONE' | 'PARTIAL' | 'MISSED' | 'SKIPPED' | 'NOT_DUE' | 'OPEN' | 'PENDING' | 'FUTURE' | 'BEFORE_START';
+
+export interface HabitInput {
+  name: string;
+  emoji: string;
+  color: string;
+  kind: HabitKind;
+  target?: number;
+  schedule: HabitSchedule;
+  /** bit 0 = Monday … bit 6 = Sunday */
+  weekdaysMask?: number;
+  /** bit 0 = 1st … bit 30 = 31st */
+  monthDaysMask?: number;
+  timesPerPeriod?: number;
+  everyHours?: number;
+  windowFrom?: string;
+  windowUntil?: string;
+  moneyRule?: MoneyRule;
+  categoryId?: string | null;
+  amount?: number | null;
+  reminders: string[];
+}
+
+export interface HabitToday {
+  day: string;
+  due: boolean;
+  value: number;
+  target: number;
+  skipped: boolean;
+  state: DayState;
+  spentSoFar: number | null;
+  limit: number | null;
+}
+
+export interface HabitStats {
+  currentStreak: number;
+  bestStreak: number;
+  streakUnit: 'days' | 'weeks' | 'months';
+  periodDone: number | null;
+  periodTarget: number | null;
+  monthPercent: number | null;
+}
+
+export interface Habit extends Required<Omit<HabitInput, 'windowFrom' | 'windowUntil' | 'everyHours' | 'moneyRule' | 'categoryId' | 'amount'>> {
+  id: string;
+  everyHours: number | null;
+  windowFrom: string | null;
+  windowUntil: string | null;
+  moneyRule: MoneyRule | null;
+  categoryId: string | null;
+  amount: number | null;
+  startDate: string;
+  sortOrder: number;
+  scheduleText: string;
+  today: HabitToday;
+  stats: HabitStats;
+  last7: DayState[];
+}
+
+export interface HabitHistory {
+  habit: Habit;
+  days: { day: string; state: DayState; value: number }[];
+}

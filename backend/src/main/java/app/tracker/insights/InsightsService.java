@@ -33,7 +33,8 @@ import app.tracker.user.UserRepository;
 
 /**
  * Turns raw entries into the numbers on the Insights screen.
- * Only EXPENSE categories count as spending; "Owe me" (LENDING) is tracked separately.
+ * Spending is every entry in a spending category, refunds included. "Owe me" counts net
+ * (lent minus paid back); its all-time balance is also shown on its own.
  */
 @Service
 @Transactional(readOnly = true)
@@ -53,7 +54,7 @@ public class InsightsService {
         User user = users.findById(userId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Account not found"));
         List<Category> cats = categories.findByUserIdAndArchivedFalseOrderBySortOrderAscNameAsc(userId);
-        Set<UUID> expenseIds = cats.stream().filter(c -> c.getType() == CategoryType.EXPENSE)
+        Set<UUID> expenseIds = cats.stream().filter(c -> c.getType().countsAsSpending())
             .map(Category::getId).collect(Collectors.toSet());
 
         Period period = Period.containing(date, kind, user.getCycleStartDay());
@@ -83,7 +84,7 @@ public class InsightsService {
 
         List<CategorySpend> byCategory = new ArrayList<>();
         for (Category c : cats) {
-            if (c.getType() != CategoryType.EXPENSE) continue;
+            if (!c.getType().countsAsSpending()) continue;
             BigDecimal s = spentByCat.getOrDefault(c.getId(), BigDecimal.ZERO);
             if (s.signum() == 0 && c.getMonthlyLimit() == null) continue;
             byCategory.add(new CategorySpend(c.getId(), c.getName(), c.getEmoji(), c.getColor(), s,
