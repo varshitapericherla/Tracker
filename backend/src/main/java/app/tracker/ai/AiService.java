@@ -175,8 +175,6 @@ public class AiService {
             m.put("previousMonthSpent", previousByCategory.getOrDefault(c.name(), BigDecimal.ZERO));
             return m;
         }).toList());
-        facts.put("byTag", month.byTag());
-        facts.put("untagged", month.untagged());
         if (month.owedToYou() != null) facts.put("owedToYouAllTime", month.owedToYou());
         LocalDate today = LocalDate.now(zone);
         LocalDate habitsTo = month.end().minusDays(1).isAfter(today) ? today : month.end().minusDays(1);
@@ -184,13 +182,16 @@ public class AiService {
         if (!habitFacts.isEmpty()) facts.put("habits", habitFacts);
 
         String system = """
-            You write a short monthly money review for one person using an Indian expense tracker (rupees, ₹).
-            Use only the numbers in the facts; never invent figures. Be honest but kind, plain and specific.
-            Write money like ₹12,500 (Indian grouping, no decimals). Mention where most money went, how the
-            Need / Want / Growth / Invest split looks, any category over its monthly limit, and the budget.
-            If the month isn't finished, talk about pace, not results. "owedToYou" is the all-time balance others still owe; this month's lending (net of paybacks) is already inside spent.
-            If there are habits, add one point on them (best streak, money habits like no-spend days).
-            headline: one sentence. points: 3 to 5 short sentences. suggestion: one concrete, doable idea.""";
+            You write a very short monthly money review for one person using an Indian expense tracker (rupees, ₹).
+            Use only the numbers in the facts; never invent figures. Be kind, plain and specific, like a friend.
+            Write money like ₹12,500 (Indian grouping, no decimals). Simple everyday English, no jargon.
+            If the month isn't finished, talk about pace, not results. "spent" already includes money lent to
+            others (Owe me) minus what came back; "owedToYouAllTime" is what others still owe overall.
+            headline: one short sentence, at most 10 words.
+            points: 3 or 4 bullet points, each at most 12 words, each starting with one fitting emoji.
+            Cover: total vs budget, the biggest category, any category over its limit, and, if there are
+            habits, one point on habits (a streak or no-spend days).
+            suggestion: one doable idea for next month, at most 15 words.""";
         Map<String, Object> schema = Map.of(
             "type", "object",
             "properties", Map.of(
@@ -199,8 +200,13 @@ public class AiService {
                 "suggestion", Map.of("type", "string")),
             "required", List.of("headline", "points", "suggestion"));
 
-        String content = ai.json(system, "Facts:\n" + json.writeValueAsString(facts), schema);
-        JsonNode node = readJson(content); // validate before saving
+        // The AI sometimes answers badly; one quiet retry fixes most of those.
+        JsonNode node;
+        try {
+            node = readJson(ai.json(system, "Facts:\n" + json.writeValueAsString(facts), schema));
+        } catch (AiException first) {
+            node = readJson(ai.json(system, "Facts:\n" + json.writeValueAsString(facts), schema));
+        }
         jdbc.update("""
             insert into ai_reviews (user_id, period_start, content, created_at) values (?, ?, ?, now())
             on conflict (user_id, period_start) do update set content = excluded.content, created_at = now()

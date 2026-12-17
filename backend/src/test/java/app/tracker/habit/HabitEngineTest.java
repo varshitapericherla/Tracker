@@ -144,4 +144,17 @@ class HabitEngineTest {
         assertThat(HabitEngine.stats(h, TODAY, Map.of(), money).currentStreak()).isZero();
         assertThat(HabitEngine.stats(h, TODAY, Map.of(), money).bestStreak()).isEqualTo(3);
     }
+
+    @Test
+    void everyOtherDayCountsFromTheStart() {
+        Habit h = habit(Kind.CHECK, Schedule.EVERY_N_DAYS, TODAY.minusDays(6));
+        h.setTimesPerPeriod(2);
+        assertThat(HabitEngine.dueOn(h, TODAY.minusDays(6))).isTrue();
+        assertThat(HabitEngine.dueOn(h, TODAY.minusDays(5))).isFalse();
+        assertThat(HabitEngine.dueOn(h, TODAY)).isTrue();
+        Map<LocalDate, Log> logs = done(TODAY.minusDays(6), TODAY.minusDays(4), TODAY.minusDays(2));
+        Stats s = HabitEngine.stats(h, TODAY, logs, Map.of());
+        assertThat(s.currentStreak()).isEqualTo(3); // today is still open
+        assertThat(HabitEngine.state(h, TODAY.minusDays(1), TODAY, null, null)).isEqualTo(State.NOT_DUE);
+    }
 }

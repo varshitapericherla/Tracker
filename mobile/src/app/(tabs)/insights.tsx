@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useAiStatus, useInsights } from '@/api/hooks';
 import { AiBotButton } from '@/components/AiBotButton';
-import { TAGS, type PeriodKind } from '@/api/types';
+import type { PeriodKind } from '@/api/types';
 import { Screen, Muted } from '@/components/Screen';
 import { Donut } from '@/components/Donut';
 import { Card, Chevron, EmojiCircle, ErrorText, Loading, ProgressBar, Segmented } from '@/components/ui';
@@ -37,9 +37,7 @@ export default function InsightsScreen() {
   };
   const isCurrent = data ? new Date() < parseIsoDate(data.end) : true;
 
-  const tagColors = [chartColors[mode][1], chartColors[mode][2], chartColors[mode][0], chartColors[mode][3]];
   const { data: ai } = useAiStatus();
-  const tagTotal = data ? TAGS.reduce((s, t) => s + data.byTag[t.id], 0) + data.untagged : 0;
   const diff = data ? data.spent - data.previousSpentSoFar : 0;
 
   return (
@@ -109,13 +107,6 @@ export default function InsightsScreen() {
             ) : null}
           </Card>
 
-          {data.owedToYou != null && data.owedToYou !== 0 ? (
-            <Card style={styles.owed}>
-              <Text style={[styles.rowName, { color: theme.text }]}>🤝  Pending to get back</Text>
-              <Text style={[styles.rowName, { color: theme.text }]}>{money(data.owedToYou)}</Text>
-            </Card>
-          ) : null}
-
           {ai?.enabled && kind === 'MONTH' ? (
             <View style={styles.aiRow}>
               {kind === 'MONTH' ? (
@@ -165,25 +156,6 @@ export default function InsightsScreen() {
             })}
           </Card>
 
-          {tagTotal > 0 ? (
-            <Card style={{ gap: 12, borderRadius: 26 }}>
-              <Text style={[styles.cardTitle, { color: theme.text, marginTop: 0 }]}>How you spent</Text>
-              <View style={styles.splitBar}>
-                {TAGS.map((t, i) => data.byTag[t.id] > 0 ? <View key={t.id} style={{ flex: data.byTag[t.id], backgroundColor: tagColors[i] }} /> : null)}
-                {data.untagged > 0 ? <View style={{ flex: data.untagged, backgroundColor: theme.card2 }} /> : null}
-              </View>
-              <View style={styles.legend}>
-                {TAGS.map((t, i) => (
-                  <View key={t.id} style={styles.legendItem}>
-                    <View style={[styles.dot, { backgroundColor: tagColors[i] }]} />
-                    <Text style={[styles.legendName, { color: theme.text }]}>{t.label}</Text>
-                    <Text style={[styles.legendPct, { color: theme.muted }]}>{Math.round((data.byTag[t.id] / tagTotal) * 100)}%</Text>
-                  </View>
-                ))}
-              </View>
-              {data.untagged > 0 ? <Muted>{money(data.untagged)} isn't tagged yet.</Muted> : null}
-            </Card>
-          ) : null}
         </>
       )}
     </Screen>

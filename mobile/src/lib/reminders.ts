@@ -50,6 +50,16 @@ function triggers(h: Habit): Notifications.SchedulableNotificationTriggerInput[]
         if (!(h.monthDaysMask & (1 << (day - 1)))) continue;
         out.push({ type: Notifications.SchedulableTriggerInputTypes.MONTHLY, day, hour, minute, channelId: CHANNEL });
       }
+    } else if (h.schedule === 'EVERY_N_DAYS') {
+      // No "every N days" repeat exists, so book the next few weeks one by one (refreshed each week).
+      const start = new Date(h.startDate + 'T00:00:00');
+      const now = new Date();
+      for (let i = 0; i < 60; i++) {
+        const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, hour, minute);
+        const diff = Math.round((new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime() - start.getTime()) / 86_400_000);
+        if (diff < 0 || diff % h.timesPerPeriod !== 0 || day <= now) continue;
+        out.push({ type: Notifications.SchedulableTriggerInputTypes.DATE, date: day, channelId: CHANNEL });
+      }
     } else {
       out.push({ type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: CHANNEL });
     }
@@ -57,8 +67,13 @@ function triggers(h: Habit): Notifications.SchedulableNotificationTriggerInput[]
   return out;
 }
 
+// Every-N-days reminders are booked ahead one by one, so they're refreshed once a week.
+const week = () => Math.floor(Date.now() / (7 * 86_400_000));
 const signature = (habits: Habit[]) =>
-  JSON.stringify(habits.map((h) => [h.id, h.name, h.emoji, h.kind, h.target, h.schedule, h.weekdaysMask, h.monthDaysMask, h.reminders]));
+  JSON.stringify([
+    habits.some((h) => h.schedule === 'EVERY_N_DAYS' && h.reminders.length) ? week() : 0,
+    ...habits.map((h) => [h.id, h.name, h.emoji, h.kind, h.target, h.schedule, h.weekdaysMask, h.monthDaysMask, h.timesPerPeriod, h.startDate, h.reminders]),
+  ]);
 
 /** Asks for notification permission. Returns whether reminders can be shown. */
 export async function askReminderPermission(): Promise<boolean> {

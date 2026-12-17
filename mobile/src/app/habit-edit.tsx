@@ -25,11 +25,13 @@ const QUICK_TIMES = [
 const KINDS: { id: HabitKind; icon: string; title: string; example: string }[] = [
   { id: 'CHECK', icon: '✓', title: 'Do it', example: 'Gym, walk' },
   { id: 'COUNT', icon: '🔢', title: 'Count it', example: '8 glasses' },
-  { id: 'MONEY', icon: '₹', title: 'Money', example: 'No-spend day' },
 ];
+// Money habits are no longer offered for new habits; old ones can still be edited.
+const MONEY_KIND = { id: 'MONEY' as HabitKind, icon: '₹', title: 'Money', example: 'From entries' };
 
 const SCHEDULES: { id: HabitSchedule; label: string }[] = [
   { id: 'DAILY', label: 'Every day' },
+  { id: 'EVERY_N_DAYS', label: 'Every other day / every few days' },
   { id: 'WEEKDAYS', label: 'On certain days' },
   { id: 'TIMES_PER_WEEK', label: 'A few times a week' },
   { id: 'MONTH_DAYS', label: 'On dates each month' },
@@ -157,7 +159,8 @@ export default function HabitEditScreen() {
   const [schedule, setSchedule] = useState<HabitSchedule>(start.schedule);
   const [weekdays, setWeekdays] = useState(start.weekdaysMask && start.weekdaysMask !== 127 ? start.weekdaysMask : 0b0011111);
   const [monthDays, setMonthDays] = useState(start.monthDaysMask || 1);
-  const [times, setTimes] = useState(start.timesPerPeriod ?? 3);
+  const [times, setTimes] = useState(start.schedule === 'EVERY_N_DAYS' ? 3 : start.timesPerPeriod ?? 3);
+  const [everyDays, setEveryDays] = useState(start.schedule === 'EVERY_N_DAYS' ? start.timesPerPeriod ?? 2 : 2);
   const [everyHours, setEveryHours] = useState(start.everyHours ?? 2);
   const [from, setFrom] = useState(start.windowFrom ?? '08:00');
   const [until, setUntil] = useState(start.windowUntil ?? '22:00');
@@ -187,7 +190,7 @@ export default function HabitEditScreen() {
     setSchedule(input.schedule);
     if (input.weekdaysMask) setWeekdays(input.weekdaysMask);
     if (input.monthDaysMask) setMonthDays(input.monthDaysMask);
-    if (input.timesPerPeriod) setTimes(input.timesPerPeriod);
+    if (input.timesPerPeriod) (input.schedule === 'EVERY_N_DAYS' ? setEveryDays : setTimes)(input.timesPerPeriod);
     if (input.everyHours) setEveryHours(input.everyHours);
     if (input.windowFrom) setFrom(input.windowFrom);
     if (input.windowUntil) setUntil(input.windowUntil);
@@ -206,6 +209,8 @@ export default function HabitEditScreen() {
         return WEEKDAY_SHORT.filter((_, i) => weekdays & (1 << i)).join(', ') || 'Pick the days';
       case 'TIMES_PER_WEEK':
         return times === 1 ? 'Once a week' : `${times} times a week`;
+      case 'EVERY_N_DAYS':
+        return everyDays === 2 ? 'Every other day' : `Every ${everyDays} days`;
       case 'MONTH_DAYS': {
         const days = Array.from({ length: 31 }, (_, i) => i + 1).filter((d) => monthDays & (1 << (d - 1)));
         return days.length ? `Monthly on the ${days.map(ordinal).join(', ')}` : 'Pick the dates';
@@ -247,7 +252,7 @@ export default function HabitEditScreen() {
       schedule,
       weekdaysMask: weekdays,
       monthDaysMask: monthDays,
-      timesPerPeriod: times,
+      timesPerPeriod: schedule === 'EVERY_N_DAYS' ? everyDays : times,
       everyHours,
       windowFrom: fromOk ?? undefined,
       windowUntil: untilOk ?? undefined,
@@ -283,23 +288,6 @@ export default function HabitEditScreen() {
       <BackHeader label="Cancel" />
       <Text style={[styles.title, { color: theme.text }]}>{existing ? 'Edit habit' : 'New habit'}</Text>
 
-      {isNew && !params.preset ? (
-        <>
-          <Text style={[styles.label, { color: theme.muted }]}>Quick start: tap one, or make your own below</Text>
-          <View style={styles.chips}>
-            {STARTERS.map((s) => (
-              <Chip
-                key={s.key}
-                label={s.label}
-                selected={name === s.input.name}
-                left={<Text style={{ fontSize: 14 }}>{s.input.emoji}</Text>}
-                onPress={() => applyStarter(s.input)}
-              />
-            ))}
-          </View>
-        </>
-      ) : null}
-
       <View style={styles.top}>
         <TextInput
           value={emoji}
@@ -323,7 +311,7 @@ export default function HabitEditScreen() {
 
       <Text style={[styles.label, { color: theme.muted }]}>How do you track it?</Text>
       <View style={styles.kinds}>
-        {KINDS.map((k) => {
+        {(existing?.kind === 'MONEY' ? [...KINDS, MONEY_KIND] : KINDS).map((k) => {
           const on = effectiveKind === k.id;
           return (
             <Pressable
@@ -391,6 +379,7 @@ export default function HabitEditScreen() {
                 ))}
               </View>
             ) : null}
+            {schedule === s.id && s.id === 'EVERY_N_DAYS' ? <Stepper label="Every … days" value={everyDays} min={2} max={30} onChange={setEveryDays} /> : null}
             {schedule === s.id && s.id === 'TIMES_PER_WEEK' ? <Stepper label="Times a week" value={times} min={1} max={7} onChange={setTimes} /> : null}
             {schedule === s.id && s.id === 'TIMES_PER_MONTH' ? <Stepper label="Times a month" value={times} min={1} max={31} onChange={setTimes} /> : null}
             {schedule === s.id && s.id === 'MONTH_DAYS' ? (
@@ -450,6 +439,23 @@ export default function HabitEditScreen() {
           {remindersSupported ? 'They ring on the habit’s days, even offline.' : 'Reminders ring in the Android app, not in this web version.'}
         </Text>
       </Section>
+
+      {isNew && !params.preset ? (
+        <>
+          <Text style={[styles.label, { color: theme.muted }]}>Or start from an idea</Text>
+          <View style={styles.chips}>
+            {STARTERS.map((s) => (
+              <Chip
+                key={s.key}
+                label={s.label}
+                selected={name === s.input.name}
+                left={<Text style={{ fontSize: 14 }}>{s.input.emoji}</Text>}
+                onPress={() => applyStarter(s.input)}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
 
       <ErrorText>{error}</ErrorText>
       {note ? <Text style={[styles.hint, { color: theme.muted }]}>{note}</Text> : null}

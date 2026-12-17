@@ -39,7 +39,7 @@ function buildSuggestions(month?: Insights, last?: Insights): string[] {
   if (month?.owedToYou) out.push('Who did I lend money to recently, and how much?');
   const lastSecond = last?.byCategory[1] ?? last?.byCategory[0];
   if (lastSecond) out.push(`How much did I spend on ${lastSecond.name} in ${lastName}?`);
-  out.push('How much was Need vs Want this month?');
+  out.push('Which day did I spend the most this month?');
   out.push('How many no-spend days did I have this month?');
   out.push('Where could I cut back next month?');
   return out;

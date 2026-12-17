@@ -21,7 +21,8 @@ public class Habit {
 
     public enum Kind { CHECK, COUNT, MONEY }
 
-    public enum Schedule { DAILY, WEEKDAYS, TIMES_PER_WEEK, MONTH_DAYS, TIMES_PER_MONTH, HOURLY }
+    /** EVERY_N_DAYS uses timesPerPeriod as N (2 = every other day), counted from startDate. */
+    public enum Schedule { DAILY, WEEKDAYS, TIMES_PER_WEEK, MONTH_DAYS, TIMES_PER_MONTH, HOURLY, EVERY_N_DAYS }
 
     public enum MoneyRule { NO_SPEND, UNDER_DAILY_BUDGET, NO_CATEGORY, UNDER_AMOUNT }
 

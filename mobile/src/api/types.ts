@@ -151,7 +151,7 @@ export interface ChatTurn {
 /* ---------- habits ---------- */
 
 export type HabitKind = 'CHECK' | 'COUNT' | 'MONEY';
-export type HabitSchedule = 'DAILY' | 'WEEKDAYS' | 'TIMES_PER_WEEK' | 'MONTH_DAYS' | 'TIMES_PER_MONTH' | 'HOURLY';
+export type HabitSchedule = 'DAILY' | 'WEEKDAYS' | 'TIMES_PER_WEEK' | 'MONTH_DAYS' | 'TIMES_PER_MONTH' | 'HOURLY' | 'EVERY_N_DAYS';
 export type MoneyRule = 'NO_SPEND' | 'UNDER_DAILY_BUDGET' | 'NO_CATEGORY' | 'UNDER_AMOUNT';
 export type DayState = 'DONE' | 'PARTIAL' | 'MISSED' | 'SKIPPED' | 'NOT_DUE' | 'OPEN' | 'PENDING' | 'FUTURE' | 'BEFORE_START';
 
@@ -216,3 +216,6 @@ export interface HabitHistory {
   habit: Habit;
   days: { day: string; state: DayState; value: number }[];
 }
+
+/** Mirrors the server: everything counts as spending except investments (Owe me counts net). */
+export const countsAsSpending = (type?: CategoryType) => type != null && type !== 'INVESTMENT';

@@ -1,14 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
-import { useAiParse, useAiStatus, useCategories, useCreateTransaction, useInsights } from '@/api/hooks';
-import { TAGS, tagLabel, type Tag } from '@/api/types';
-import { Chevron } from '@/components/ui';
+import { useAiParse, useAiStatus, useCategories, useCreateTransaction } from '@/api/hooks';
 import { DatePickerModal } from '@/components/DatePickerModal';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
-import { addDays, groupIndian, isoDate, money, parseIsoDate, sameDay, shortDate } from '@/lib/format';
+import { addDays, groupIndian, parseIsoDate, sameDay, shortDate } from '@/lib/format';
 import { quickParse } from '@/lib/quickParse';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'back'] as const;
@@ -28,14 +26,11 @@ export default function HomeScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { data: categories = [] } = useCategories();
-  const { data: insights } = useInsights('MONTH', isoDate(new Date()));
   const create = useCreateTransaction();
 
   const [amount, setAmount] = useState('0');
   const [received, setReceived] = useState(false);
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [tag, setTag] = useState<Tag | null>(null);
-  const [tagOpen, setTagOpen] = useState(false);
   const [day, setDay] = useState<DayChoice>('today');
   const [pickedDate, setPickedDate] = useState(new Date());
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -53,7 +48,6 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!categoryId && categories.length) {
       setCategoryId(categories[0].id);
-      setTag(categories[0].defaultTag);
     }
   }, [categories, categoryId]);
 
@@ -61,13 +55,7 @@ export default function HomeScreen() {
   const value = Number(amount);
   const date = day === 'today' ? new Date() : day === 'yesterday' ? addDays(new Date(), -1) : pickedDate;
 
-  const pickCategory = (id: string) => {
-    if (id === categoryId) return setTagOpen((o) => !o);
-    const c = categories.find((x) => x.id === id);
-    setCategoryId(id);
-    setTag(c?.defaultTag ?? null);
-    setTagOpen(true);
-  };
+  const pickCategory = (id: string) => setCategoryId(id);
 
   const showToast = (text: string, error = false) => {
     setToast({ text, error });
@@ -78,14 +66,11 @@ export default function HomeScreen() {
     );
   };
 
-  const fill = (e: { amount: number; received: boolean; categoryId: string | null; date: Date; note: string; tag?: Tag | null }, byAi: boolean) => {
+  const fill = (e: { amount: number; received: boolean; categoryId: string | null; date: Date; note: string }, byAi: boolean) => {
     setAmount(String(Number(e.amount.toFixed(2))));
     setReceived(e.received);
     const c = categories.find((x) => x.id === e.categoryId);
-    if (c) {
-      setCategoryId(c.id);
-      setTag(e.tag !== undefined && e.tag !== null ? e.tag : c.defaultTag);
-    }
+    if (c) setCategoryId(c.id);
     const today = new Date();
     if (sameDay(e.date, today)) setDay('today');
     else if (sameDay(e.date, addDays(today, -1))) setDay('yesterday');
@@ -97,7 +82,6 @@ export default function HomeScreen() {
     setTypeMode(false);
     setTypeText('');
     setAiFilled(byAi);
-    setTagOpen(false);
   };
 
   const fillFromText = () => {
@@ -130,7 +114,6 @@ export default function HomeScreen() {
         amount: signed,
         occurredAt: when.toISOString(),
         note: note.trim() || undefined,
-        tag: received ? null : tag,
         source: aiFilled ? 'AI' : undefined,
       },
       {
@@ -143,45 +126,30 @@ export default function HomeScreen() {
     setAmount('0');
     setNote('');
     setAiFilled(false);
-    setTagOpen(false);
     setDay('today');
   };
-
-  const budgetLine = useMemo(() => {
-    if (!insights) return ' ';
-    if (insights.budget != null && insights.budgetLeft != null) {
-      // Left / budget: "₹4,000 / ₹10,000 left", or "−₹1,000 / ₹10,000 left" (red) when over.
-      return `${money(insights.budgetLeft)} / ${money(insights.budget)} left`;
-    }
-    return `${money(insights.spent)} spent this month`;
-  }, [insights]);
 
   const [int, dec] = amount.split('.');
   const amountText = `${received ? '+' : ''}₹${groupIndian(Number(int))}${dec !== undefined ? '.' + dec : ''}`;
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 14 }]}>
-      {/* Top line: budget + Spent / Received */}
-      <View style={styles.topRow}>
-        <Text style={[styles.budget, { color: insights?.budgetLeft != null && insights.budgetLeft < 0 ? theme.danger : theme.muted }]} numberOfLines={1}>
-          {budgetLine}
-        </Text>
-        <View style={[styles.switch, { backgroundColor: theme.card }]}>
-          {(['Spent', 'Received'] as const).map((label) => {
-            const on = (label === 'Received') === received;
-            return (
-              <Pressable
-                key={label}
-                onPress={() => setReceived(label === 'Received')}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                style={[styles.switchItem, on && { backgroundColor: theme.text }]}
-              >
-                <Text style={[styles.switchText, { color: on ? theme.bg : theme.muted }]}>{label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+      {/* Spent / Received */}
+      <View style={[styles.switch, { backgroundColor: theme.card }]}>
+        {(['Spent', 'Received'] as const).map((label) => {
+          const on = (label === 'Received') === received;
+          return (
+            <Pressable
+              key={label}
+              onPress={() => setReceived(label === 'Received')}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              style={[styles.switchItem, on && { backgroundColor: theme.text }]}
+            >
+              <Text style={[styles.switchText, { color: on ? theme.bg : theme.muted }]}>{label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       {/* Amount + note */}
@@ -239,43 +207,15 @@ export default function HomeScreen() {
               onPress={() => pickCategory(c.id)}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={`${c.name}${on && tag && !received ? `, tagged ${tag.toLowerCase()}` : ''}`}
+              accessibilityLabel={c.name}
               style={[styles.chip, { backgroundColor: on ? theme.accent : theme.card }]}
             >
               <Text style={styles.chipEmoji}>{c.emoji}</Text>
               <Text style={[styles.chipText, { color: on ? theme.onAccent : theme.text }]}>{c.name}</Text>
-              {on && tag && !received ? (
-                <View style={[styles.tagBadge, { borderColor: theme.onAccent }]}>
-                  <Text style={[styles.tagBadgeText, { color: theme.onAccent }]}>{tag[0]}</Text>
-                </View>
-              ) : null}
             </Pressable>
           );
         })}
       </ScrollView>
-
-      {/* Need / Want / Growth / Invest: only right after picking a category */}
-      {tagOpen && !received ? (
-        <View style={[styles.tagRow, { backgroundColor: theme.card }]}>
-          {TAGS.map((t) => {
-            const on = tag === t.id;
-            return (
-              <Pressable
-                key={t.id}
-                onPress={() => {
-                  setTag(on ? null : t.id);
-                  setTagOpen(false);
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                style={[styles.tagBtn, { borderColor: on ? theme.accent : theme.line, backgroundColor: on ? theme.accent : 'transparent' }]}
-              >
-                <Text style={[styles.tagText, { color: on ? theme.onAccent : theme.muted }]}>{t.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
 
       {/* Date */}
       <View style={styles.dates}>
@@ -294,18 +234,6 @@ export default function HomeScreen() {
             </Pressable>
           );
         })}
-        {/* Tag is always reachable here, not only right after picking a category. */}
-        {!received ? (
-          <Pressable
-            onPress={() => setTagOpen((o) => !o)}
-            accessibilityRole="button"
-            accessibilityLabel={tag ? `Counts as ${tagLabel(tag)}. Change` : 'Choose Need, Want, Growth or Invest'}
-            style={[styles.tagChip, { borderColor: tag ? theme.text : theme.line }]}
-          >
-            <Text style={[styles.dateText, { color: tag ? theme.text : theme.muted }]}>{tag ? tagLabel(tag) : '+ Tag'}</Text>
-            <Chevron color={tag ? theme.text : theme.muted} size={12} dir={tagOpen ? 'up' : 'down'} />
-          </Pressable>
-        ) : null}
       </View>
 
       {/* Keypad + Save, pinned above the nav */}
@@ -363,10 +291,8 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 20 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  budget: { flex: 1, fontFamily: fonts.semibold, fontSize: 13 },
-  switch: { flexDirection: 'row', padding: 3, borderRadius: 999, gap: 2 },
-  switchItem: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999 },
+  switch: { alignSelf: 'center', flexDirection: 'row', padding: 4, borderRadius: 999, gap: 2, marginTop: 12 },
+  switchItem: { paddingHorizontal: 20, paddingVertical: 8, borderRadius: 999 },
   switchText: { fontFamily: fonts.bold, fontSize: 12 },
   amountBlock: { alignItems: 'center', paddingTop: 22, paddingBottom: 6, gap: 4 },
   amount: { fontFamily: fonts.extrabold, fontSize: 60, letterSpacing: -2, maxWidth: '100%' },
@@ -380,15 +306,9 @@ const styles = StyleSheet.create({
   chip: { height: 42, borderRadius: 999, paddingLeft: 12, paddingRight: 14, flexDirection: 'row', alignItems: 'center', gap: 7 },
   chipEmoji: { fontSize: 17 },
   chipText: { fontFamily: fonts.semibold, fontSize: 14 },
-  tagBadge: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  tagBadgeText: { fontFamily: fonts.extrabold, fontSize: 10 },
-  tagRow: { flexDirection: 'row', gap: 6, padding: 6, borderRadius: 16, marginTop: 12 },
-  tagBtn: { flex: 1, height: 34, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  tagText: { fontFamily: fonts.bold, fontSize: 12 },
   dates: { flexDirection: 'row', gap: 6, marginTop: 12 },
   dateChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
   dateText: { fontFamily: fonts.semibold, fontSize: 13 },
-  tagChip: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1.5 },
   bottom: { marginTop: 'auto', gap: 10 },
   keys: { gap: 8 },
   keyRow: { flexDirection: 'row', gap: 8 },

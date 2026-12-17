@@ -185,7 +185,8 @@ public class HabitService {
                 insert into habit_logs (habit_id, day, value, skipped, updated_at) values (?, ?, ?, ?, now())
                 on conflict (habit_id, day) do update set value = excluded.value, skipped = excluded.skipped, updated_at = now()""",
                 h.getId(), day, value, skipped);
-            if (day.isBefore(h.getStartDate())) h.setStartDate(day); // ticking an earlier day starts the habit there
+            // Ticking an earlier day starts the habit there (not for every-N-days, whose days count from the start).
+            if (day.isBefore(h.getStartDate()) && h.getSchedule() != Schedule.EVERY_N_DAYS) h.setStartDate(day);
         }
         return one(userId, id, today, zone);
     }
@@ -244,6 +245,7 @@ public class HabitService {
         int times = in.timesPerPeriod() == null ? 1 : in.timesPerPeriod();
         if (schedule == Schedule.TIMES_PER_WEEK) h.setTimesPerPeriod(clamp(times, 1, 7, "times a week"));
         else if (schedule == Schedule.TIMES_PER_MONTH) h.setTimesPerPeriod(clamp(times, 1, 31, "times a month"));
+        else if (schedule == Schedule.EVERY_N_DAYS) h.setTimesPerPeriod(clamp(times, 2, 30, "every how many days"));
         else h.setTimesPerPeriod(1);
 
         if (schedule == Schedule.HOURLY) {
@@ -342,6 +344,7 @@ public class HabitService {
             case TIMES_PER_WEEK -> h.getTimesPerPeriod() == 1 ? "Once a week" : h.getTimesPerPeriod() + " times a week";
             case MONTH_DAYS -> "Monthly on " + monthDays(h.getMonthDaysMask());
             case TIMES_PER_MONTH -> h.getTimesPerPeriod() == 1 ? "Once a month" : h.getTimesPerPeriod() + " times a month";
+            case EVERY_N_DAYS -> h.getTimesPerPeriod() == 2 ? "Every other day" : "Every " + h.getTimesPerPeriod() + " days";
             case HOURLY -> "Every " + (h.getEveryHours() == 1 ? "hour" : h.getEveryHours() + " hours")
                 + ", " + fmt(h.getWindowFrom()) + "–" + fmt(h.getWindowUntil());
         };

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCategories, useDeleteCategory, useSaveCategory } from '@/api/hooks';
-import { TAGS, type Tag } from '@/api/types';
 import { Screen } from '@/components/Screen';
 import { MergeSheet } from '@/components/MergeSheet';
 import { BackHeader, Button, Chip, ErrorText, Field, SectionLabel } from '@/components/ui';
@@ -24,7 +23,6 @@ export default function CategoryEditScreen() {
   const [name, setName] = useState(params.name ?? '');
   const [color, setColor] = useState(chartColors.dark[2]);
   const [limit, setLimit] = useState('');
-  const [tag, setTag] = useState<Tag | null>((params.tag as Tag) || null);
   const [error, setError] = useState('');
   const [mergeOpen, setMergeOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -35,7 +33,6 @@ export default function CategoryEditScreen() {
     setName(existing.name);
     setColor(existing.color);
     setLimit(existing.monthlyLimit != null ? String(existing.monthlyLimit) : '');
-    setTag(existing.defaultTag);
   }, [existing]);
 
   const submit = () => {
@@ -51,7 +48,6 @@ export default function CategoryEditScreen() {
         emoji: emoji.trim(),
         color,
         ...(l == null ? (existing ? { clearLimit: true } : {}) : { monthlyLimit: l }),
-        ...(tag ? { defaultTag: tag } : existing ? { clearDefaultTag: true } : {}),
       },
       { onSuccess: () => router.back(), onError: (e) => setError(e.message) },
     );
@@ -120,13 +116,6 @@ export default function CategoryEditScreen() {
         keyboardType="decimal-pad"
         placeholder="No limit"
       />
-
-      <SectionLabel>USUALLY COUNTS AS (OPTIONAL)</SectionLabel>
-      <View style={styles.tags}>
-        {TAGS.map((t) => (
-          <Chip key={t.id} label={t.label} selected={tag === t.id} onPress={() => setTag(tag === t.id ? null : t.id)} />
-        ))}
-      </View>
 
       <ErrorText>{error}</ErrorText>
       <Button label={existing ? 'Save changes' : 'Add category'} onPress={submit} loading={save.isPending} />

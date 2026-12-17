@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCategories, useDeleteTransaction, useTransaction, useUpdateTransaction } from '@/api/hooks';
-import { TAGS, type Tag } from '@/api/types';
 import { Screen } from '@/components/Screen';
 import { DatePickerModal } from '@/components/DatePickerModal';
 import { BackHeader, Button, Chip, ErrorText, Field, Loading, Segmented, SectionLabel } from '@/components/ui';
@@ -22,7 +21,6 @@ export default function EditEntryScreen() {
   const [amount, setAmount] = useState('');
   const [received, setReceived] = useState(false);
   const [categoryId, setCategoryId] = useState('');
-  const [tag, setTag] = useState<Tag | null>(null);
   const [note, setNote] = useState('');
   const [date, setDate] = useState(new Date());
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -34,7 +32,6 @@ export default function EditEntryScreen() {
     setAmount(String(Math.abs(entry.amount)));
     setReceived(entry.amount < 0);
     setCategoryId(entry.categoryId);
-    setTag(entry.tag);
     setNote(entry.note ?? '');
     setDate(new Date(entry.occurredAt));
   }, [entry]);
@@ -52,7 +49,6 @@ export default function EditEntryScreen() {
         categoryId,
         note,
         occurredAt: when.toISOString(),
-        ...(tag && !received ? { tag } : { clearTag: true }),
       },
       { onSuccess: () => router.back(), onError: (e) => setError(e.message) },
     );
@@ -85,17 +81,6 @@ export default function EditEntryScreen() {
           <Chip key={c.id} label={c.name} left={<Text>{c.emoji}</Text>} selected={c.id === categoryId} onPress={() => setCategoryId(c.id)} />
         ))}
       </ScrollView>
-
-      {!received ? (
-        <>
-          <SectionLabel>COUNTS AS</SectionLabel>
-          <View style={styles.tags}>
-            {TAGS.map((t) => (
-              <Chip key={t.id} label={t.label} selected={tag === t.id} onPress={() => setTag(tag === t.id ? null : t.id)} />
-            ))}
-          </View>
-        </>
-      ) : null}
 
       <SectionLabel>DATE</SectionLabel>
       <Pressable onPress={() => setPickerOpen(true)} style={[styles.date, { backgroundColor: theme.card }]} accessibilityRole="button">

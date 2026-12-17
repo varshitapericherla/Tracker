@@ -6,12 +6,12 @@ export const HABIT_COLOR = '#D7F56B';
 
 /** One-tap starters. Money ones are ticked by the app from your entries. */
 export const STARTERS: { key: string; label: string; input: HabitInput }[] = [
-  { key: 'no-spend', label: 'No-spend day', input: { name: 'No-spend day', emoji: '🚫', color: HABIT_COLOR, kind: 'MONEY', schedule: 'DAILY', moneyRule: 'NO_SPEND', reminders: [] } },
-  { key: 'budget', label: 'Under daily budget', input: { name: 'Under daily budget', emoji: '🎯', color: HABIT_COLOR, kind: 'MONEY', schedule: 'DAILY', moneyRule: 'UNDER_DAILY_BUDGET', reminders: [] } },
   { key: 'cook', label: 'Cook at home', input: { name: 'Cook at home', emoji: '🍳', color: HABIT_COLOR, kind: 'CHECK', schedule: 'DAILY', reminders: ['19:00'] } },
   { key: 'gym', label: 'Gym', input: { name: 'Gym', emoji: '🏋️', color: HABIT_COLOR, kind: 'CHECK', schedule: 'TIMES_PER_WEEK', timesPerPeriod: 4, reminders: ['07:00'] } },
   { key: 'read', label: 'Read 20 pages', input: { name: 'Read', emoji: '📚', color: HABIT_COLOR, kind: 'COUNT', target: 20, schedule: 'DAILY', reminders: ['21:30'] } },
   { key: 'water', label: 'Water every 2 h', input: { name: 'Water', emoji: '💧', color: HABIT_COLOR, kind: 'COUNT', schedule: 'HOURLY', everyHours: 2, windowFrom: '08:00', windowUntil: '22:00', reminders: slots('08:00', '22:00', 2) } },
+  { key: 'walk', label: 'Walk every other day', input: { name: 'Walk', emoji: '🚶', color: HABIT_COLOR, kind: 'CHECK', schedule: 'EVERY_N_DAYS', timesPerPeriod: 2, reminders: ['18:00'] } },
+  { key: 'sleep', label: 'Sleep by 11', input: { name: 'Sleep by 11', emoji: '😴', color: HABIT_COLOR, kind: 'CHECK', schedule: 'DAILY', reminders: ['22:30'] } },
   { key: 'bills', label: 'Pay bills on the 1st', input: { name: 'Pay bills', emoji: '🧾', color: HABIT_COLOR, kind: 'CHECK', schedule: 'MONTH_DAYS', monthDaysMask: 1, reminders: ['10:00'] } },
 ];
 

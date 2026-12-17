@@ -52,6 +52,7 @@ public final class HabitEngine {
             case DAILY, HOURLY, TIMES_PER_WEEK, TIMES_PER_MONTH -> true;
             case WEEKDAYS -> (h.getWeekdaysMask() & (1 << (d.getDayOfWeek().getValue() - 1))) != 0;
             case MONTH_DAYS -> monthDayDue(h.getMonthDaysMask(), d);
+            case EVERY_N_DAYS -> Math.floorMod(d.toEpochDay() - h.getStartDate().toEpochDay(), Math.max(1, h.getTimesPerPeriod())) == 0;
         };
     }
 

@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCategories, useDeleteTransaction, useDeleteTransactions, useInsights, useMoveTransactions, useTransactions } from '@/api/hooks';
-import type { Transaction } from '@/api/types';
+import { countsAsSpending, type Transaction } from '@/api/types';
 import { Screen, Muted } from '@/components/Screen';
 import { EntryRow } from '@/components/EntryRow';
 import { SwipeRow } from '@/components/SwipeRow';
@@ -102,12 +102,12 @@ export default function HistoryScreen() {
     return [...map.entries()].map(([key, items]) => ({
       key,
       label: dayHeader(parseIsoDate(key)),
-      total: items.filter((t) => byId.get(t.categoryId)?.type === 'EXPENSE').reduce((s, t) => s + t.amount, 0),
+      total: items.filter((t) => countsAsSpending(byId.get(t.categoryId)?.type)).reduce((s, t) => s + t.amount, 0),
       items,
     }));
   }, [shown, byId]);
 
-  const spent = shown.filter((t) => byId.get(t.categoryId)?.type === 'EXPENSE').reduce((s, t) => s + t.amount, 0);
+  const spent = shown.filter((t) => countsAsSpending(byId.get(t.categoryId)?.type)).reduce((s, t) => s + t.amount, 0);
   const budget = range === 'month' ? month.data?.budget : null;
   const label =
     range === 'month' && month.data

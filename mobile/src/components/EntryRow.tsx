@@ -1,7 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import type { Category, Transaction } from '@/api/types';
-import { tagLabel } from '@/api/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { entryAmount, time } from '@/lib/format';
@@ -31,7 +30,7 @@ export function EntryRow({
   const { theme } = useTheme();
   const when = new Date(t.occurredAt);
   const title = t.note || category?.name || 'Entry';
-  const sub = [category && t.note ? category.name : null, time(when), tagLabel(t.tag) || null].filter(Boolean).join(' · ');
+  const sub = [category && t.note ? category.name : null, time(when)].filter(Boolean).join(' · ');
   return (
     <Pressable
       onPress={() => {
