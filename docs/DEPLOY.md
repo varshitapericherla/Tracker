@@ -48,9 +48,13 @@ The APK checks for an over-the-air update each time it opens (expo-updates, chan
 For changes to screens, text and logic, publish an update instead of building a new APK:
 ```powershell
 cd mobile
-npx eas-cli update --channel preview --message "What changed"
+npx eas-cli update --channel preview --environment preview --message "What changed"
 ```
 People get it the next time they open the app (it applies on the following open).
+The live API address comes from the EAS "preview" environment variable `EXPO_PUBLIC_API_URL`
+(set on expo.dev). Without it the update would point at localhost and the app couldn't reach
+the server, so after publishing, check `mobile/dist/_expo/static/js/android/*.hbc` contains
+`tracker-api-y0e0.onrender.com`.
 A **new APK is still needed** when native things change: a new native package (like notifications),
 the app name or icon, permissions, or an Expo SDK upgrade. Then bump `version` in `app.json`
 (updates only reach builds with the same version) and build again.
