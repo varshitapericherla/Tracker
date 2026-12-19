@@ -22,6 +22,7 @@ export default function EditEntryScreen() {
   const [received, setReceived] = useState(false);
   const [categoryId, setCategoryId] = useState('');
   const [note, setNote] = useState('');
+  const [kind, setKind] = useState<'NEED' | 'WANT' | null>(null);
   const [date, setDate] = useState(new Date());
   const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -33,6 +34,7 @@ export default function EditEntryScreen() {
     setReceived(entry.amount < 0);
     setCategoryId(entry.categoryId);
     setNote(entry.note ?? '');
+    setKind(entry.tag === 'NEED' || entry.tag === 'WANT' ? entry.tag : null);
     setDate(new Date(entry.occurredAt));
   }, [entry]);
 
@@ -48,6 +50,7 @@ export default function EditEntryScreen() {
         amount: received ? -n : n,
         categoryId,
         note,
+        ...(kind && !received ? { tag: kind } : entry.tag && (entry.tag === 'NEED' || entry.tag === 'WANT' || received) ? { clearTag: true } : {}),
         occurredAt: when.toISOString(),
       },
       { onSuccess: () => router.back(), onError: (e) => setError(e.message) },
@@ -81,6 +84,17 @@ export default function EditEntryScreen() {
           <Chip key={c.id} label={c.name} left={<Text>{c.emoji}</Text>} selected={c.id === categoryId} onPress={() => setCategoryId(c.id)} />
         ))}
       </ScrollView>
+
+      {!received ? (
+        <>
+          <SectionLabel>NEED OR WANT (OPTIONAL)</SectionLabel>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {(['NEED', 'WANT'] as const).map((k) => (
+              <Chip key={k} label={k === 'NEED' ? 'Need' : 'Want'} selected={kind === k} onPress={() => setKind(kind === k ? null : k)} />
+            ))}
+          </View>
+        </>
+      ) : null}
 
       <SectionLabel>DATE</SectionLabel>
       <Pressable onPress={() => setPickerOpen(true)} style={[styles.date, { backgroundColor: theme.card }]} accessibilityRole="button">

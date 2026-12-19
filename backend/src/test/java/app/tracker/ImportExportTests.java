@@ -107,7 +107,7 @@ class ImportExportTests {
             .andReturn().getResponse().getContentAsString();
         String batchId = JsonPath.read(first, "$.batchId");
 
-        // Imported entries look like normal ones: note kept, default tag applied, "Owe me" is lending.
+        // Imported entries look like normal ones: note kept, no Need/Want tag, "Owe me" is lending.
         String list = mvc.perform(auth(get("/api/transactions"), token))
             .andExpect(jsonPath("$", hasSize(4)))
             .andExpect(jsonPath("$[0].source").value("IMPORT"))
@@ -116,7 +116,7 @@ class ImportExportTests {
         List<String> tags = JsonPath.read(list, "$[*].tag");
         int lunch = notes.indexOf("Lunch, with \"team\"");
         assertThat(lunch).isNotNegative();
-        assertThat(tags.get(lunch)).isEqualTo("WANT");
+        assertThat(tags.get(lunch)).isNull();
         String cats = mvc.perform(auth(get("/api/categories"), token)).andReturn().getResponse().getContentAsString();
         List<String> oweMeType = JsonPath.read(cats, "$[?(@.name == 'Owe me')].type");
         assertThat(oweMeType).containsExactly("LENDING");

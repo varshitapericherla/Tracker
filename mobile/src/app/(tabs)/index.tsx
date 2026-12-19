@@ -30,6 +30,8 @@ export default function HomeScreen() {
 
   const [amount, setAmount] = useState('0');
   const [received, setReceived] = useState(false);
+  // Optional: was it a need or a want? Tap again to clear.
+  const [kind, setKind] = useState<'NEED' | 'WANT' | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [day, setDay] = useState<DayChoice>('today');
   const [pickedDate, setPickedDate] = useState(new Date());
@@ -114,6 +116,7 @@ export default function HomeScreen() {
         amount: signed,
         occurredAt: when.toISOString(),
         note: note.trim() || undefined,
+        tag: received ? null : kind,
         source: aiFilled ? 'AI' : undefined,
       },
       {
@@ -125,6 +128,7 @@ export default function HomeScreen() {
     showToast(`Saved ${received ? '+' : ''}₹${groupIndian(value)} · ${selected.name}`);
     setAmount('0');
     setNote('');
+    setKind(null);
     setAiFilled(false);
     setDay('today');
   };
@@ -134,22 +138,42 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 14 }]}>
-      {/* Spent / Received */}
-      <View style={[styles.switch, { backgroundColor: theme.card }]}>
-        {(['Spent', 'Received'] as const).map((label) => {
-          const on = (label === 'Received') === received;
-          return (
-            <Pressable
-              key={label}
-              onPress={() => setReceived(label === 'Received')}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              style={[styles.switchItem, on && { backgroundColor: theme.text }]}
-            >
-              <Text style={[styles.switchText, { color: on ? theme.bg : theme.muted }]}>{label}</Text>
-            </Pressable>
-          );
-        })}
+      {/* Spent / Received on the left, Need / Want on the right */}
+      <View style={styles.topRow}>
+        <View style={[styles.switch, { backgroundColor: theme.card }]}>
+          {(['Spent', 'Received'] as const).map((label) => {
+            const on = (label === 'Received') === received;
+            return (
+              <Pressable
+                key={label}
+                onPress={() => setReceived(label === 'Received')}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                style={[styles.switchItem, on && { backgroundColor: theme.text }]}
+              >
+                <Text style={[styles.switchText, { color: on ? theme.bg : theme.muted }]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={[styles.switch, { backgroundColor: theme.card, opacity: received ? 0.35 : 1 }]}>
+          {(['NEED', 'WANT'] as const).map((k) => {
+            const on = !received && kind === k;
+            return (
+              <Pressable
+                key={k}
+                disabled={received}
+                onPress={() => setKind(on ? null : k)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${k === 'NEED' ? 'Need' : 'Want'}${on ? ', tap to clear' : ''}`}
+                style={[styles.switchItem, on && { backgroundColor: theme.accent }]}
+              >
+                <Text style={[styles.switchText, { color: on ? theme.onAccent : theme.muted }]}>{k === 'NEED' ? 'Need' : 'Want'}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       {/* Amount + note */}
@@ -163,28 +187,29 @@ export default function HomeScreen() {
           {amountText}
         </Text>
         <View style={styles.noteRow}>
-          <TextInput
-            key={typeMode ? 'type' : 'note'}
-            value={typeMode ? typeText : note}
-            onChangeText={typeMode ? setTypeText : setNote}
-            placeholder={typeMode ? '250 uber yesterday' : '+ add a note'}
-            placeholderTextColor={theme.muted}
-            style={[styles.note, { color: theme.text }, typeMode && { backgroundColor: theme.card, borderRadius: 12, minWidth: 220 }]}
-            accessibilityLabel={typeMode ? 'Type the expense in words' : 'Note'}
-            maxLength={typeMode ? 300 : 500}
-            autoFocus={typeMode}
-            returnKeyType={typeMode ? 'done' : 'default'}
-            onSubmitEditing={typeMode ? fillFromText : undefined}
-          />
+          {typeMode ? (
+            <TextInput
+              value={typeText}
+              onChangeText={setTypeText}
+              placeholder="250 uber yesterday"
+              placeholderTextColor={theme.muted}
+              style={[styles.typeInput, { color: theme.text, backgroundColor: theme.card }]}
+              accessibilityLabel="Type the expense in words"
+              maxLength={300}
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={fillFromText}
+            />
+          ) : null}
           <Pressable
             onPress={() => (typeMode && typeText.trim() ? fillFromText() : setTypeMode((m) => !m))}
             accessibilityRole="button"
             accessibilityLabel={typeMode ? (typeText.trim() ? 'Fill in from text' : 'Close typing') : 'Type it in words'}
             hitSlop={8}
-            style={[styles.magic, { backgroundColor: typeMode ? theme.accent : theme.card }]}
+            style={[typeMode ? styles.magic : styles.magicPill, { backgroundColor: typeMode ? theme.accent : theme.card }]}
           >
-            <Text style={[styles.magicText, { color: typeMode ? theme.onAccent : theme.text }]}>
-              {aiParse.isPending ? '…' : typeMode && typeText.trim() ? '↵' : '✨'}
+            <Text style={[styles.magicText, { color: typeMode ? theme.onAccent : theme.muted }]}>
+              {aiParse.isPending ? '…' : typeMode ? (typeText.trim() ? '↵' : '×') : '✨ Type it in words'}
             </Text>
           </Pressable>
         </View>
@@ -235,6 +260,19 @@ export default function HomeScreen() {
           );
         })}
       </View>
+
+      {/* Note: uses the free space above the keypad */}
+      <TextInput
+        value={note}
+        onChangeText={setNote}
+        placeholder="Add a note… (what was it for?)"
+        placeholderTextColor={theme.muted}
+        multiline
+        maxLength={500}
+        textAlignVertical="top"
+        accessibilityLabel="Note"
+        style={[styles.noteBox, { color: theme.text, backgroundColor: theme.card }]}
+      />
 
       {/* Keypad + Save, pinned above the nav */}
       <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) + 86 }]}>
@@ -291,13 +329,16 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 20 },
-  switch: { alignSelf: 'center', flexDirection: 'row', padding: 4, borderRadius: 999, gap: 2, marginTop: 12 },
-  switchItem: { paddingHorizontal: 20, paddingVertical: 8, borderRadius: 999 },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
+  switch: { flexDirection: 'row', padding: 4, borderRadius: 999, gap: 2 },
+  switchItem: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999 },
   switchText: { fontFamily: fonts.bold, fontSize: 12 },
   amountBlock: { alignItems: 'center', paddingTop: 22, paddingBottom: 6, gap: 4 },
   amount: { fontFamily: fonts.extrabold, fontSize: 60, letterSpacing: -2, maxWidth: '100%' },
-  note: { fontFamily: fonts.medium, fontSize: 14, textAlign: 'center', minWidth: 160, paddingVertical: 6, paddingHorizontal: 10 },
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  typeInput: { fontFamily: fonts.medium, fontSize: 14, minWidth: 220, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12 },
+  magicPill: { height: 30, borderRadius: 15, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  noteBox: { flex: 1, minHeight: 56, maxHeight: 140, marginTop: 12, marginBottom: 12, borderRadius: 16, paddingHorizontal: 14, paddingTop: 12, fontFamily: fonts.medium, fontSize: 15 },
   magic: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   magicText: { fontSize: 14, fontFamily: fonts.bold },
   typeHint: { fontFamily: fonts.medium, fontSize: 11 },
@@ -309,7 +350,7 @@ const styles = StyleSheet.create({
   dates: { flexDirection: 'row', gap: 6, marginTop: 12 },
   dateChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
   dateText: { fontFamily: fonts.semibold, fontSize: 13 },
-  bottom: { marginTop: 'auto', gap: 10 },
+  bottom: { gap: 10 },
   keys: { gap: 8 },
   keyRow: { flexDirection: 'row', gap: 8 },
   key: { flex: 1, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },

@@ -16,7 +16,22 @@ export const STARTERS: { key: string; label: string; input: HabitInput }[] = [
 ];
 
 /** "7" → 07:00, "730" → 07:30, "21:05" → 21:05. null when it isn't a time. */
-export function normalizeTime(raw: string): string | null {
+export function normalizeTime(input: string): string | null {
+  // "9 pm", "9:30pm", "12 am" → 24-hour time
+  const lower = input.toLowerCase();
+  const pm = /p\.?\s*m/.test(lower);
+  const am = /a\.?\s*m/.test(lower);
+  const raw = lower.replace(/[ap]\.?\s*m\.?/g, '').trim();
+  const t = normalize24(raw);
+  if (!t || (!pm && !am)) return t;
+  let h = Number(t.slice(0, 2));
+  if (h > 12) return null; // "21 pm" makes no sense
+  if (pm && h < 12) h += 12;
+  if (am && h === 12) h = 0;
+  return `${String(h).padStart(2, '0')}${t.slice(2)}`;
+}
+
+function normalize24(raw: string): string | null {
   const digits = raw.replace(/[^0-9]/g, '');
   let h: number;
   let m: number;

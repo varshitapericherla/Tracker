@@ -143,7 +143,7 @@ public class ImportService {
             }
             Transaction t = new Transaction(userId, categoryId, r.amount(), at, null);
             t.setNote(r.note());
-            t.setTag(byId.get(categoryId).getDefaultTag());
+            // No tag: Need / Want is only what the person marks themselves.
             t.setSource(Transaction.Source.IMPORT);
             t.setImportBatchId(batch.getId());
             toSave.add(t);

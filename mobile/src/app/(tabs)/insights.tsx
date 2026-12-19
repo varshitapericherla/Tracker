@@ -121,6 +121,23 @@ export default function InsightsScreen() {
             </View>
           ) : null}
 
+          {/* Need vs Want: only entries you marked */}
+          {data.byTag.NEED + data.byTag.WANT > 0 ? (
+            <Card style={{ gap: 10, borderRadius: 26 }}>
+              <View style={styles.nwRow}>
+                <Text style={[styles.nwText, { color: theme.text }]}>Need {money(data.byTag.NEED)}</Text>
+                <Text style={[styles.nwText, { color: theme.text }]}>Want {money(data.byTag.WANT)}</Text>
+              </View>
+              <View style={styles.nwBar}>
+                {data.byTag.NEED > 0 ? <View style={{ flex: data.byTag.NEED, backgroundColor: theme.accent }} /> : null}
+                {data.byTag.WANT > 0 ? <View style={{ flex: data.byTag.WANT, backgroundColor: theme.danger }} /> : null}
+              </View>
+              <Muted>
+                {Math.round((data.byTag.WANT / (data.byTag.NEED + data.byTag.WANT)) * 100)}% of what you marked was a want.
+              </Muted>
+            </Card>
+          ) : null}
+
           <Card style={{ paddingVertical: 8, borderRadius: 26 }}>
             <Text style={[styles.cardTitle, { color: theme.text }]}>By category</Text>
             {data.byCategory.length === 0 ? <View style={{ paddingVertical: 12 }}><Muted>No spending in this period yet.</Muted></View> : null}
@@ -180,6 +197,9 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: fonts.extrabold, fontSize: 20 },
   note: { fontFamily: fonts.medium, fontSize: 13, textAlign: 'center', lineHeight: 19 },
   owed: { flexDirection: 'row', justifyContent: 'space-between' },
+  nwRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  nwText: { fontFamily: fonts.bold, fontSize: 15 },
+  nwBar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', gap: 3 },
   cardTitle: { fontFamily: fonts.bold, fontSize: 15, marginTop: 10, marginBottom: 4 },
   catRow: { paddingVertical: 12, gap: 8 },
   catTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },

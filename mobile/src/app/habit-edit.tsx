@@ -9,6 +9,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { HABIT_COLOR, normalizeTime, slots, STARTERS } from '@/lib/habits';
 import { askReminderPermission, remindersSupported } from '@/lib/reminders';
+import { TimePicker, timeLabel } from '@/components/TimePicker';
 
 const QUICK_EMOJI = ['💪', '🏃', '📚', '🧘', '🍎', '😴', '🧹'];
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -47,12 +48,6 @@ const RULES: { id: MoneyRule; label: string; hint: string }[] = [
 ];
 
 const ordinal = (d: number) => d + (d % 100 >= 11 && d % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][d % 10] ?? 'th');
-const timeLabel = (t: string) => {
-  const h = Number(t.slice(0, 2));
-  const m = t.slice(3);
-  const hh = h % 12 === 0 ? 12 : h % 12;
-  return `${hh}${m === '00' ? '' : ':' + m} ${h < 12 ? 'am' : 'pm'}`;
-};
 
 function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
   const { theme } = useTheme();
@@ -168,7 +163,7 @@ export default function HabitEditScreen() {
   const [categoryId, setCategoryId] = useState<string | null>(start.categoryId ?? null);
   const [amount, setAmount] = useState(start.amount ? String(start.amount) : '');
   const [reminders, setReminders] = useState<string[]>(start.reminders ?? []);
-  const [newTime, setNewTime] = useState('');
+  const [newTime, setNewTime] = useState('20:00');
   const [open, setOpen] = useState<'when' | 'remind' | null>(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
@@ -230,11 +225,8 @@ export default function HabitEditScreen() {
 
   const toggleTime = (t: string) => setReminders((r) => (r.includes(t) ? r.filter((x) => x !== t) : [...r, t].sort()));
   const addTime = () => {
-    const t = normalizeTime(newTime);
-    if (!t) return setError('Write the time like 07:30 or 21:00');
     setError('');
-    setReminders((r) => Array.from(new Set([...r, t])).sort());
-    setNewTime('');
+    setReminders((r) => Array.from(new Set([...r, newTime])).sort());
   };
 
   const submit = async () => {
@@ -392,14 +384,10 @@ export default function HabitEditScreen() {
             {schedule === s.id && s.id === 'HOURLY' ? (
               <View style={{ gap: 10 }}>
                 <Stepper label="Every … hours" value={everyHours} min={1} max={12} onChange={setEveryHours} />
-                <View style={styles.two}>
-                  <View style={{ flex: 1 }}>
-                    <Field label="From" value={from} onChangeText={setFrom} onBlur={() => fromOk && setFrom(fromOk)} placeholder="08:00" keyboardType="numbers-and-punctuation" style={{ backgroundColor: theme.card2 }} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Field label="Until" value={until} onChangeText={setUntil} onBlur={() => untilOk && setUntil(untilOk)} placeholder="22:00" keyboardType="numbers-and-punctuation" style={{ backgroundColor: theme.card2 }} />
-                  </View>
-                </View>
+                <Text style={[styles.label, { color: theme.muted }]}>From</Text>
+                <TimePicker value={fromOk ?? '08:00'} onChange={setFrom} minuteStep={15} />
+                <Text style={[styles.label, { color: theme.muted }]}>Until</Text>
+                <TimePicker value={untilOk ?? '22:00'} onChange={setUntil} minuteStep={15} />
               </View>
             ) : null}
           </View>
@@ -417,23 +405,11 @@ export default function HabitEditScreen() {
               <Chip key={t} label={`${timeLabel(t)}  ×`} selected onPress={() => toggleTime(t)} />
             ))}
         </View>
-        <View style={styles.two}>
-          <View style={{ flex: 1 }}>
-            <Field
-              label="Another time"
-              value={newTime}
-              onChangeText={setNewTime}
-              onSubmitEditing={addTime}
-              placeholder="e.g. 07:30"
-              style={{ backgroundColor: theme.card2 }}
-              keyboardType="numbers-and-punctuation"
-              returnKeyType="done"
-            />
-          </View>
-          <Pressable onPress={addTime} accessibilityRole="button" style={[styles.addTime, { backgroundColor: theme.card2 }]}>
-            <Text style={[styles.addTimeText, { color: theme.text }]}>Add</Text>
-          </Pressable>
-        </View>
+        <Text style={[styles.label, { color: theme.muted }]}>Another time</Text>
+        <TimePicker value={newTime} onChange={setNewTime} />
+        <Pressable onPress={addTime} accessibilityRole="button" style={[styles.addTime, { backgroundColor: theme.accent }]}>
+          <Text style={[styles.addTimeText, { color: theme.onAccent }]}>Add {timeLabel(newTime)}</Text>
+        </Pressable>
         {schedule === 'HOURLY' && hourSlots.length > 0 ? <Chip onCard label="At every slot" onPress={() => setReminders(hourSlots)} /> : null}
         <Text style={[styles.hint, { color: theme.muted }]}>
           {remindersSupported ? 'They ring on the habit’s days, even offline.' : 'Reminders ring in the Android app, not in this web version.'}
