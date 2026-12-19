@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +9,8 @@ import { useHabits, useLogHabit } from '@/api/hooks';
 import type { DayState, Habit } from '@/api/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
-import { inToday, progressLine, STARTERS, streakText } from '@/lib/habits';
+import { DAY_PARTS, dayPart, doneForToday, dueMinute, inToday, minuteToTime, progressLine, relative, STARTERS, streakText } from '@/lib/habits';
+import { timeLabel } from '@/components/TimePicker';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -98,9 +100,11 @@ function Control({ h }: { h: Habit }) {
   );
 }
 
-function HabitRow({ h, dim }: { h: Habit; dim?: boolean }) {
+function HabitRow({ h, dim, now }: { h: Habit; dim?: boolean; now?: number }) {
   const { theme } = useTheme();
   const streak = streakText(h);
+  const due = now == null ? null : dueMinute(h);
+  const late = due != null && now != null && !doneForToday(h) && now - due > 30;
   return (
     <View style={[styles.row, { backgroundColor: theme.card, opacity: dim ? 0.55 : 1 }]}>
       <Pressable
@@ -109,14 +113,20 @@ function HabitRow({ h, dim }: { h: Habit; dim?: boolean }) {
         accessibilityRole="link"
         accessibilityLabel={`${h.name}, ${progressLine(h)}`}
       >
-        <Ring size={48} stroke={4} fraction={dim ? 0 : progress(h)}>
-          <Text style={{ fontSize: 20 }}>{h.emoji}</Text>
+        <Ring size={44} stroke={4} fraction={dim ? 0 : progress(h)}>
+          <Text style={{ fontSize: 18 }}>{h.emoji}</Text>
         </Ring>
         <View style={{ flex: 1 }}>
           <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
             {h.name}
           </Text>
           <Text style={[styles.sub, { color: theme.muted }]} numberOfLines={1}>
+            {due != null ? (
+              <Text style={{ color: late ? theme.muted : theme.text, fontFamily: fonts.bold }}>
+                {timeLabel(minuteToTime(due))}
+                {' · '}
+              </Text>
+            ) : null}
             {progressLine(h)}
           </Text>
         </View>
@@ -131,6 +141,64 @@ function HabitRow({ h, dim }: { h: Habit; dim?: boolean }) {
   );
 }
 
+/** The one thing to do next, big and on top. */
+function UpNext({ h, now }: { h: Habit; now: number }) {
+  const { theme } = useTheme();
+  const due = dueMinute(h);
+  const late = due != null && now - due > 30;
+  return (
+    <View style={[styles.next, { backgroundColor: theme.card, borderColor: late ? theme.danger : theme.accent }]}>
+      <Pressable style={styles.nextMain} onPress={() => router.push({ pathname: '/habit/[id]', params: { id: h.id } })} accessibilityRole="link">
+        <Text style={[styles.nextLabel, { color: late ? theme.danger : theme.accent }]}>{late ? 'OVERDUE' : 'UP NEXT'}</Text>
+        <View style={styles.nextRow}>
+          <Text style={{ fontSize: 30 }}>{h.emoji}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.nextName, { color: theme.text }]} numberOfLines={1}>
+              {h.name}
+            </Text>
+            <Text style={[styles.sub, { color: theme.muted }]} numberOfLines={1}>
+              {due != null ? `${timeLabel(minuteToTime(due))} · ${relative(due, now)}` : progressLine(h)}
+            </Text>
+          </View>
+        </View>
+      </Pressable>
+      <Control h={h} />
+    </View>
+  );
+}
+
+/** A section that opens and closes (Done today, Not today). */
+function Fold({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+  const { theme } = useTheme();
+  const [open, setOpen] = useState(false);
+  if (count === 0) return null;
+  return (
+    <>
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.foldHead}>
+        <Text style={[styles.partTitle, { color: theme.muted }]}>
+          {title} · {count}
+        </Text>
+        <Text style={[styles.partTitle, { color: theme.muted }]}>{open ? 'Hide ▲' : 'Show ▼'}</Text>
+      </Pressable>
+      {open ? children : null}
+    </>
+  );
+}
+
+/** Minutes after midnight, ticking once a minute. */
+function useNow() {
+  const get = () => {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  };
+  const [now, setNow] = useState(get);
+  useEffect(() => {
+    const id = setInterval(() => setNow(get()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
 export default function HabitsScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -138,7 +206,21 @@ export default function HabitsScreen() {
   const habits = data ?? [];
   const today = habits.filter(inToday);
   const later = habits.filter((h) => !inToday(h));
-  const doneToday = today.filter((h) => h.today.state === 'DONE' || h.today.skipped).length;
+  const now = useNow();
+  const finished = today.filter(doneForToday);
+  const doneToday = finished.length;
+  // What's left today, in time order; habits with no time go last.
+  const pending = today
+    .filter((h) => !doneForToday(h))
+    .map((h) => ({ h, due: dueMinute(h) }))
+    .sort((a, b) => (a.due ?? 9999) - (b.due ?? 9999));
+  // Up next: the latest one that's overdue, else the next one coming up, else the first any-time one.
+  const overdue = pending.filter((p) => p.due != null && now - p.due > 30);
+  const upcoming = pending.filter((p) => p.due != null && now - p.due <= 30);
+  const nextUp = (upcoming[0] ?? overdue[overdue.length - 1] ?? pending[0])?.h;
+  const rest = upcoming.concat(pending.filter((p) => p.due == null)).filter((p) => p.h !== nextUp);
+  const earlier = overdue.filter((p) => p.h !== nextUp);
+  const nowPart = dayPart(now);
 
   // Last 7 days, oldest first: share of due habits done each day.
   const week = Array.from({ length: 7 }, (_, i) => {
@@ -196,60 +278,100 @@ export default function HabitsScreen() {
           </>
         ) : (
           <>
-            {/* At a glance: today, streak, week, month */}
-            <Card style={styles.hero}>
-              <Ring size={112} stroke={11} fraction={today.length ? doneToday / today.length : 0}>
-                <Text style={[styles.heroNum, { color: theme.text }]}>
-                  {doneToday}/{today.length}
-                </Text>
-                <Text style={[styles.heroLabel, { color: theme.muted }]}>today</Text>
-              </Ring>
-              <View style={styles.heroStats}>
-                <View>
-                  <Text style={[styles.statValue, { color: theme.text }]}>
-                    🔥 {best?.stats.currentStreak ?? 0}
+            {/* At a glance: today, streak, week, month, last 7 days */}
+            <Card style={styles.heroCard}>
+              <View style={styles.hero}>
+                <Ring size={96} stroke={10} fraction={today.length ? doneToday / today.length : 0}>
+                  <Text style={[styles.heroNum, { color: theme.text }]}>
+                    {doneToday}/{today.length}
                   </Text>
-                  <Text style={[styles.statLabel, { color: theme.muted }]} numberOfLines={1}>
-                    {best && best.stats.currentStreak > 0 ? `best streak · ${best.name}` : 'best streak'}
+                  <Text style={[styles.heroLabel, { color: theme.muted }]}>today</Text>
+                </Ring>
+                <View style={styles.heroStats}>
+                  <Text style={[styles.heroLine, { color: theme.text }]}>
+                    {pending.length === 0
+                      ? 'All done for today 🎉'
+                      : `${pending.length} left${overdue.length ? ` · ${overdue.length} late` : ''}`}
                   </Text>
-                </View>
-                <View style={styles.twoStats}>
-                  <View>
-                    <Text style={[styles.statValue, { color: theme.text }]}>{weekPct == null ? '–' : `${weekPct}%`}</Text>
-                    <Text style={[styles.statLabel, { color: theme.muted }]}>this week</Text>
-                  </View>
-                  <View>
-                    <Text style={[styles.statValue, { color: theme.text }]}>{monthPct == null ? '–' : `${monthPct}%`}</Text>
-                    <Text style={[styles.statLabel, { color: theme.muted }]}>this month</Text>
+                  <View style={styles.twoStats}>
+                    <View>
+                      <Text style={[styles.statValue, { color: theme.text }]}>🔥 {best?.stats.currentStreak ?? 0}</Text>
+                      <Text style={[styles.statLabel, { color: theme.muted }]}>best streak</Text>
+                    </View>
+                    <View>
+                      <Text style={[styles.statValue, { color: theme.text }]}>{weekPct == null ? '–' : `${weekPct}%`}</Text>
+                      <Text style={[styles.statLabel, { color: theme.muted }]}>week</Text>
+                    </View>
+                    <View>
+                      <Text style={[styles.statValue, { color: theme.text }]}>{monthPct == null ? '–' : `${monthPct}%`}</Text>
+                      <Text style={[styles.statLabel, { color: theme.muted }]}>month</Text>
+                    </View>
                   </View>
                 </View>
               </View>
+              <View style={[styles.weekRow, { borderTopColor: theme.line }]}>
+                {week.map((d, i) => (
+                  <View key={i} style={styles.weekDay} accessibilityLabel={`${d.letter}: ${Math.round(d.fraction * 100)}% done`}>
+                    <Ring size={28} stroke={4} fraction={d.fraction} track={theme.card2}>
+                      {d.fraction >= 1 ? <Text style={[styles.weekTick, { color: theme.accent }]}>✓</Text> : null}
+                    </Ring>
+                    <Text style={[styles.weekLetter, { color: d.isToday ? theme.text : theme.muted, fontFamily: d.isToday ? fonts.extrabold : fonts.semibold }]}>
+                      {d.letter}
+                    </Text>
+                  </View>
+                ))}
+              </View>
             </Card>
 
-            {/* Last 7 days */}
-            <Card style={styles.weekCard}>
-              {week.map((d, i) => (
-                <View key={i} style={styles.weekDay} accessibilityLabel={`${d.letter}: ${Math.round(d.fraction * 100)}% done`}>
-                  <Ring size={34} stroke={5} fraction={d.fraction} track={theme.card2}>
-                    {d.fraction >= 1 ? <Text style={[styles.weekTick, { color: theme.accent }]}>✓</Text> : null}
-                  </Ring>
-                  <Text style={[styles.weekLetter, { color: d.isToday ? theme.text : theme.muted, fontFamily: d.isToday ? fonts.extrabold : fonts.semibold }]}>
-                    {d.letter}
-                  </Text>
+            {nextUp ? <UpNext h={nextUp} now={now} /> : null}
+
+            {/* The rest of today, by time of day */}
+            {DAY_PARTS.map((part) => {
+              const items = rest.filter((p) => dayPart(p.due) === part.key);
+              if (items.length === 0) return null;
+              return (
+                <View key={part.key} style={{ gap: 8 }}>
+                  <View style={styles.partHead}>
+                    <Text style={[styles.partTitle, { color: theme.text }]}>
+                      {part.emoji} {part.label}
+                    </Text>
+                    <Text style={[styles.partCount, { color: theme.muted }]}>
+                      {part.key === nowPart ? 'now · ' : ''}
+                      {items.length}
+                    </Text>
+                  </View>
+                  {items.map((p) => (
+                    <HabitRow key={p.h.id} h={p.h} now={now} />
+                  ))}
                 </View>
+              );
+            })}
+
+            {/* Times that have passed but aren't ticked yet: one calm group, not a wall of red */}
+            {earlier.length > 0 ? (
+              <View style={{ gap: 8 }}>
+                <View style={styles.partHead}>
+                  <Text style={[styles.partTitle, { color: theme.text }]}>⏰ Earlier, still open</Text>
+                  <Text style={[styles.partCount, { color: theme.muted }]}>{earlier.length}</Text>
+                </View>
+                {earlier.map((p) => (
+                  <HabitRow key={p.h.id} h={p.h} now={now} />
+                ))}
+              </View>
+            ) : null}
+
+            <Fold title="✅ Done today" count={finished.length}>
+              {finished.map((h) => (
+                <HabitRow key={h.id} h={h} now={now} />
               ))}
-            </Card>
+            </Fold>
 
-            {today.length > 0 ? <SectionLabel>TODAY</SectionLabel> : null}
-            {today.map((h) => (
-              <HabitRow key={h.id} h={h} />
-            ))}
-
-            {later.length > 0 ? <SectionLabel>NOT TODAY</SectionLabel> : null}
-            {later.map((h) => (
-              <HabitRow key={h.id} h={h} dim />
-            ))}
-            <Text style={[styles.tip, { color: theme.muted }]}>Tip: tap a habit for its calendar and streaks. Hold + to take one off.</Text>
+            <Fold title="💤 Not today" count={later.length}>
+              {later.map((h) => (
+                <HabitRow key={h.id} h={h} dim />
+              ))}
+            </Fold>
+            <Text style={[styles.tip, { color: theme.muted }]}>Sorted by reminder time. Tap a habit for its calendar · hold + to take one off.</Text>
           </>
         )}
       </Screen>
@@ -268,20 +390,31 @@ export default function HabitsScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { flexDirection: 'row', alignItems: 'center', gap: 18, borderRadius: 26, padding: 18 },
+  heroCard: { borderRadius: 26, padding: 16, gap: 14 },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  heroLine: { fontFamily: fonts.extrabold, fontSize: 17 },
+  weekRow: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
+  next: { flexDirection: 'row', alignItems: 'center', borderRadius: 22, borderWidth: 2, paddingRight: 14 },
+  nextMain: { flex: 1, padding: 14, gap: 6 },
+  nextLabel: { fontFamily: fonts.extrabold, fontSize: 11, letterSpacing: 1 },
+  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  nextName: { fontFamily: fonts.extrabold, fontSize: 19 },
+  partHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 8, paddingHorizontal: 4 },
+  partTitle: { fontFamily: fonts.extrabold, fontSize: 14 },
+  partCount: { fontFamily: fonts.semibold, fontSize: 12 },
+  foldHead: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10, paddingHorizontal: 4, paddingVertical: 6 },
   heroTitle: { fontFamily: fonts.extrabold, fontSize: 18 },
-  heroNum: { fontFamily: fonts.extrabold, fontSize: 26, letterSpacing: -0.5 },
+  heroNum: { fontFamily: fonts.extrabold, fontSize: 22, letterSpacing: -0.5 },
   heroLabel: { fontFamily: fonts.semibold, fontSize: 11, marginTop: -2 },
-  heroStats: { flex: 1, gap: 14 },
-  twoStats: { flexDirection: 'row', gap: 22 },
-  statValue: { fontFamily: fonts.extrabold, fontSize: 20 },
+  heroStats: { flex: 1, gap: 10 },
+  twoStats: { flexDirection: 'row', gap: 16 },
+  statValue: { fontFamily: fonts.extrabold, fontSize: 16 },
   statLabel: { fontFamily: fonts.medium, fontSize: 12 },
-  weekCard: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14, borderRadius: 22 },
   weekDay: { alignItems: 'center', gap: 6 },
   weekTick: { fontFamily: fonts.extrabold, fontSize: 12 },
   weekLetter: { fontSize: 12 },
   row: { flexDirection: 'row', alignItems: 'center', borderRadius: 20, paddingRight: 12 },
-  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10 },
+  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8 },
   name: { fontFamily: fonts.bold, fontSize: 16 },
   sub: { fontFamily: fonts.medium, fontSize: 13, marginTop: 2 },
   streak: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },

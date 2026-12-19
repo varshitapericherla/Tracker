@@ -103,3 +103,47 @@ export const inToday = (h: Habit) =>
   h.today.due && (h.stats.periodTarget == null || (h.stats.periodDone ?? 0) < h.stats.periodTarget || h.today.state === 'DONE');
 
 export const isDone = (s: DayState) => s === 'DONE';
+
+/** Finished for today: done, skipped, a money habit already broken today, or (for "4 times a week") the week's goal is met. */
+export const doneForToday = (h: Habit) =>
+  h.today.state === 'DONE' || h.today.skipped || (h.kind === 'MONEY' && h.today.state === 'MISSED') || (h.stats.periodTarget != null && (h.stats.periodDone ?? 0) >= h.stats.periodTarget);
+
+/**
+ * The time a habit is due next today, in minutes after midnight, or null when it has no reminder.
+ * A count habit with several times (water every 2 h) moves on to its next time as you add to it.
+ */
+export function dueMinute(h: Habit): number | null {
+  const times = [...h.reminders].sort();
+  if (times.length === 0) return null;
+  const i = h.kind === 'COUNT' && times.length > 1 ? Math.min(h.today.value, times.length - 1) : 0;
+  return toMin(times[i]);
+}
+
+export const minuteToTime = (n: number) => fromMin(n);
+
+export type DayPart = 'MORNING' | 'AFTERNOON' | 'EVENING' | 'NIGHT' | 'ANYTIME';
+
+export const DAY_PARTS: { key: DayPart; label: string; emoji: string; from: number }[] = [
+  { key: 'MORNING', label: 'Morning', emoji: '🌅', from: 0 },
+  { key: 'AFTERNOON', label: 'Afternoon', emoji: '☀️', from: 12 * 60 },
+  { key: 'EVENING', label: 'Evening', emoji: '🌆', from: 17 * 60 },
+  { key: 'NIGHT', label: 'Night', emoji: '🌙', from: 21 * 60 },
+  { key: 'ANYTIME', label: 'Any time today', emoji: '🕐', from: Infinity },
+];
+
+export function dayPart(minute: number | null): DayPart {
+  if (minute == null) return 'ANYTIME';
+  if (minute < 12 * 60) return 'MORNING';
+  if (minute < 17 * 60) return 'AFTERNOON';
+  if (minute < 21 * 60) return 'EVENING';
+  return 'NIGHT';
+}
+
+/** "in 40 min", "in 2 h", "now", "1 h late". */
+export function relative(due: number, now: number): string {
+  const d = due - now;
+  const abs = Math.abs(d);
+  const text = abs < 60 ? `${abs} min` : `${Math.floor(abs / 60)} h${abs % 60 >= 30 ? ' 30 min' : ''}`;
+  if (abs < 5) return 'now';
+  return d > 0 ? `in ${text}` : `${text} late`;
+}
