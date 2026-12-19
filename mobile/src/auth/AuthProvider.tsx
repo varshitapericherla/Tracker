@@ -7,6 +7,7 @@ import { loadToken, saveToken } from './tokenStore';
 import { clearQueue } from '@/offline/queue';
 import { clearHabitQueue } from '@/offline/habitQueue';
 import { clearReminders } from '@/lib/reminders';
+import { clearWidgets } from '@/widgets/sync';
 
 interface AuthContextValue {
   ready: boolean; // finished reading the saved token
@@ -79,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await clearQueue();
         await clearHabitQueue();
         await clearReminders().catch(() => {});
+        await clearWidgets().catch(() => {});
         await apply(null);
       },
     }),

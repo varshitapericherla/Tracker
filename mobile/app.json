@@ -3,7 +3,7 @@
     "name": "Daywise",
     "slug": "tracker",
     "scheme": "tracker",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -32,7 +32,50 @@
       "expo-secure-store",
       "expo-sharing",
       "expo-notifications",
-      "expo-updates"
+      "expo-updates",
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./assets/fonts/JakartaExtraBold.ttf",
+            "./assets/fonts/JakartaSemiBold.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "SpentMonth",
+              "label": "Daywise · Spent this month",
+              "description": "How much you spent this month and what is left of your budget",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/widget-preview/spent.png",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "QuickAdd",
+              "label": "Daywise · Quick add",
+              "description": "One tap to add an expense",
+              "minWidth": "180dp",
+              "minHeight": "50dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 1,
+              "previewImage": "./assets/widget-preview/add.png"
+            },
+            {
+              "name": "TodayHabits",
+              "label": "Daywise · Today's habits",
+              "description": "Today's habits ring and your best streak",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/widget-preview/habits.png",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

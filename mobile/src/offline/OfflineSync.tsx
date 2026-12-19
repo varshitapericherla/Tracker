@@ -4,7 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
 import { flushQueue, loadQueue, usePendingEntries } from './queue';
 import { flushHabitQueue, hasPendingHabitLogs } from './habitQueue';
-import { useHabits } from '@/api/hooks';
+import { useHabits, useInsights } from '@/api/hooks';
+import { isoDate } from '@/lib/format';
+import { updateHabitsWidget, updateMonthWidget } from '@/widgets/sync';
 import { syncReminders } from '@/lib/reminders';
 
 const RETRY_MS = 20_000;
@@ -62,8 +64,14 @@ export function OfflineSync() {
 /** Keeps the phone's habit reminders in step with the habits (also after a restore or on a new phone). */
 function ReminderSync() {
   const { data } = useHabits();
+  const { data: month } = useInsights('MONTH', isoDate(new Date()));
   useEffect(() => {
-    if (data) syncReminders(data).catch(() => {});
+    if (!data) return;
+    syncReminders(data).catch(() => {});
+    updateHabitsWidget(data).catch(() => {});
   }, [data]);
+  useEffect(() => {
+    if (month) updateMonthWidget(month).catch(() => {});
+  }, [month]);
   return null;
 }
