@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { dismissHabitReminders } from '@/lib/habitActions';
 import { ApiError, get, send } from './client';
 import type {
   AiParsedEntry,
@@ -373,6 +374,7 @@ export function useLogHabit() {
       }
     },
     onMutate: async (log) => {
+      void dismissHabitReminders(log.habitId); // ticked: its reminder can leave the shade
       await qc.cancelQueries({ queryKey: ['habits', 'list'] });
       const before = qc.getQueryData<Habit[]>(['habits', 'list']);
       qc.setQueryData<Habit[]>(['habits', 'list'], (list) =>

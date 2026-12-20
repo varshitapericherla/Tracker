@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
 import { flushQueue, loadQueue, usePendingEntries } from './queue';
@@ -8,6 +10,7 @@ import { useHabits, useInsights } from '@/api/hooks';
 import { isoDate } from '@/lib/format';
 import { updateHabitsWidget, updateMonthWidget } from '@/widgets/sync';
 import { syncReminders } from '@/lib/reminders';
+import { handleReminderAction } from '@/lib/habitActions';
 
 const RETRY_MS = 20_000;
 
@@ -63,7 +66,34 @@ export function OfflineSync() {
 
 /** Keeps the phone's habit reminders in step with the habits (also after a restore or on a new phone). */
 function ReminderSync() {
+  const qc = useQueryClient();
   const { data } = useHabits();
+
+  // Reminder buttons while the app is running; taps on a reminder open Habits.
+  // Ticks made from the shade while the app was closed show up when it comes back.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const refresh = () => qc.invalidateQueries({ queryKey: ['habits'] });
+    const onResponse = (r: Notifications.NotificationResponse) => {
+      if (r.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
+        if (r.notification.request.content.data?.habitId) router.navigate('/habits');
+        return;
+      }
+      handleReminderAction(r).then((ok) => { if (ok) void refresh(); }).catch(() => {});
+    };
+    const last = Notifications.getLastNotificationResponse();
+    if (last) {
+      onResponse(last);
+      Notifications.clearLastNotificationResponse();
+    }
+    const sub = Notifications.addNotificationResponseReceivedListener(onResponse);
+    const app = AppState.addEventListener('change', (s) => s === 'active' && refresh());
+    return () => {
+      sub.remove();
+      app.remove();
+    };
+  }, [qc]);
+
   const { data: month } = useInsights('MONTH', isoDate(new Date()));
   useEffect(() => {
     if (!data) return;

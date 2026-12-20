@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import type { Habit } from '@/api/types';
+import { CATEGORY_CHECK, CATEGORY_COUNT, setupReminderButtons } from './habitActions';
 
 const SIGNATURE_KEY = 'tracker.reminderSignature.v1';
 const CHANNEL = 'habits';
@@ -29,9 +30,9 @@ const parse = (t: string) => {
 };
 
 function body(h: Habit): string {
-  if (h.kind === 'COUNT') return h.schedule === 'HOURLY' ? 'Time for the next one. Tap + in Habits.' : `Goal today: ${h.target}`;
+  if (h.kind === 'COUNT') return h.schedule === 'HOURLY' ? 'Time for the next one. Tap +1 Done below.' : `Goal today: ${h.target}. Tap +1 Done below.`;
   if (h.kind === 'MONEY') return 'Quick check on your money habit.';
-  return 'Time for it. Tick it off in Habits.';
+  return 'Time for it. Tap ✓ Done below when it’s done.';
 }
 
 function triggers(h: Habit): Notifications.SchedulableNotificationTriggerInput[] {
@@ -71,6 +72,7 @@ function triggers(h: Habit): Notifications.SchedulableNotificationTriggerInput[]
 const week = () => Math.floor(Date.now() / (7 * 86_400_000));
 const signature = (habits: Habit[]) =>
   JSON.stringify([
+    'v2', // v2: reminders stay until done and carry a Done button
     habits.some((h) => h.schedule === 'EVERY_N_DAYS' && h.reminders.length) ? week() : 0,
     ...habits.map((h) => [h.id, h.name, h.emoji, h.kind, h.target, h.schedule, h.weekdaysMask, h.monthDaysMask, h.timesPerPeriod, h.startDate, h.reminders]),
   ]);
@@ -100,12 +102,20 @@ export async function syncReminders(habits: Habit[]): Promise<void> {
         importance: Notifications.AndroidImportance.HIGH,
       });
     }
+    await setupReminderButtons();
     let count = 0;
     for (const h of wanted) {
       for (const trigger of triggers(h)) {
         if (count++ >= MAX_SCHEDULED) break;
         await Notifications.scheduleNotificationAsync({
-          content: { title: `${h.emoji} ${h.name}`, body: body(h), data: { habitId: h.id } },
+          content: {
+            title: `${h.emoji} ${h.name}`,
+            body: body(h),
+            data: { habitId: h.id },
+            // Stays in the shade until it's ticked (Done button or in the app) or tapped.
+            sticky: h.kind !== 'MONEY',
+            ...(h.kind === 'MONEY' ? {} : { categoryIdentifier: h.kind === 'COUNT' ? CATEGORY_COUNT : CATEGORY_CHECK }),
+          },
           trigger,
         });
       }
