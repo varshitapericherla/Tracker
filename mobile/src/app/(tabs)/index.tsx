@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
 import { useAiParse, useAiStatus, useCategories, useCreateTransaction } from '@/api/hooks';
@@ -136,8 +136,21 @@ export default function HomeScreen() {
   const [int, dec] = amount.split('.');
   const amountText = `${received ? '+' : ''}₹${groupIndian(Number(int))}${dec !== undefined ? '.' + dec : ''}`;
 
+  // Shorter phones (iPhone in Safari, small Androids): squeeze the keypad and amount so the
+  // category row always has room.
+  const { height } = useWindowDimensions();
+  const fit = height < 700 ? { key: 40, gap: 6, amount: 44, pad: 6, note: 40 } : height < 820 ? { key: 46, gap: 7, amount: 52, pad: 12, note: 46 } : { key: 52, gap: 8, amount: 60, pad: 22, note: 56 };
+
   return (
-    <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 14 }]}>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      {/* Fills the screen; scrolls only on very short screens (e.g. iPhone SE in Safari) */}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[styles.screen, { paddingTop: insets.top + (height < 700 ? 6 : 14) }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
       {/* Spent / Received on the left, Need / Want on the right */}
       <View style={styles.topRow}>
         <View style={[styles.switch, { backgroundColor: theme.card }]}>
@@ -177,9 +190,9 @@ export default function HomeScreen() {
       </View>
 
       {/* Amount + note */}
-      <View style={styles.amountBlock}>
+      <View style={[styles.amountBlock, { paddingTop: fit.pad }]}>
         <Text
-          style={[styles.amount, { color: received ? theme.positive : theme.text }]}
+          style={[styles.amount, { fontSize: fit.amount, color: received ? theme.positive : theme.text }]}
           numberOfLines={1}
           adjustsFontSizeToFit
           accessibilityLabel={`Amount ${amountText}`}
@@ -271,14 +284,14 @@ export default function HomeScreen() {
         maxLength={500}
         textAlignVertical="top"
         accessibilityLabel="Note"
-        style={[styles.noteBox, { color: theme.text, backgroundColor: theme.card }]}
+        style={[styles.noteBox, { minHeight: fit.note, color: theme.text, backgroundColor: theme.card }]}
       />
 
       {/* Keypad + Save, pinned above the nav */}
       <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) + 86 }]}>
-        <View style={styles.keys}>
+        <View style={[styles.keys, { gap: fit.gap }]}>
           {[0, 1, 2, 3].map((row) => (
-            <View key={row} style={styles.keyRow}>
+            <View key={row} style={[styles.keyRow, { gap: fit.gap }]}>
               {KEYS.slice(row * 3, row * 3 + 3).map((k) => (
                 <Pressable
                   key={k}
@@ -286,7 +299,7 @@ export default function HomeScreen() {
                   onLongPress={k === 'back' ? () => setAmount('0') : undefined}
                   accessibilityRole="button"
                   accessibilityLabel={k === 'back' ? 'Delete digit (hold to clear)' : k}
-                  style={({ pressed }) => [styles.key, { backgroundColor: pressed ? theme.card2 : theme.card }]}
+                  style={({ pressed }) => [styles.key, { height: fit.key, backgroundColor: pressed ? theme.card2 : theme.card }]}
                 >
                   <Text style={[styles.keyText, { color: theme.text }]}>{k === 'back' ? '⌫' : k}</Text>
                 </Pressable>
@@ -298,11 +311,12 @@ export default function HomeScreen() {
           onPress={save}
           disabled={value <= 0 || !selected}
           accessibilityRole="button"
-          style={[styles.save, { backgroundColor: theme.accent, opacity: value <= 0 || !selected ? 0.4 : 1 }]}
+          style={[styles.save, { height: fit.key, backgroundColor: theme.accent, opacity: value <= 0 || !selected ? 0.4 : 1 }]}
         >
           <Text style={[styles.saveText, { color: theme.onAccent }]}>Save</Text>
         </Pressable>
       </View>
+      </ScrollView>
 
       {toast ? (
         <Animated.View
@@ -328,7 +342,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: 20 },
+  screen: { flexGrow: 1, paddingHorizontal: 20 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
   switch: { flexDirection: 'row', padding: 4, borderRadius: 999, gap: 2 },
   switchItem: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999 },
@@ -338,16 +352,16 @@ const styles = StyleSheet.create({
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   typeInput: { fontFamily: fonts.medium, fontSize: 14, minWidth: 220, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12 },
   magicPill: { height: 30, borderRadius: 15, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
-  noteBox: { flex: 1, minHeight: 56, maxHeight: 140, marginTop: 12, marginBottom: 12, borderRadius: 16, paddingHorizontal: 14, paddingTop: 12, fontFamily: fonts.medium, fontSize: 15 },
+  noteBox: { flex: 1, flexShrink: 1, maxHeight: 140, marginTop: 12, marginBottom: 12, borderRadius: 16, paddingHorizontal: 14, paddingTop: 12, fontFamily: fonts.medium, fontSize: 15 },
   magic: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   magicText: { fontSize: 14, fontFamily: fonts.bold },
   typeHint: { fontFamily: fonts.medium, fontSize: 11 },
-  chipScroll: { marginHorizontal: -20, flexGrow: 0, marginTop: 8 },
+  chipScroll: { marginHorizontal: -20, flexGrow: 0, flexShrink: 0, minHeight: 42, marginTop: 8 }, // never squashed
   chips: { paddingHorizontal: 20, gap: 8 },
   chip: { height: 42, borderRadius: 999, paddingLeft: 12, paddingRight: 14, flexDirection: 'row', alignItems: 'center', gap: 7 },
   chipEmoji: { fontSize: 17 },
   chipText: { fontFamily: fonts.semibold, fontSize: 14 },
-  dates: { flexDirection: 'row', gap: 6, marginTop: 12 },
+  dates: { flexDirection: 'row', gap: 6, marginTop: 10, flexShrink: 0 },
   dateChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
   dateText: { fontFamily: fonts.semibold, fontSize: 13 },
   bottom: { gap: 10 },
